@@ -15,15 +15,24 @@ const { getImageUrl } = require('../lib/getImageUrl');
 async function presetEmbedHandler(req, res) {
   const id = req.query.id;
   if (!id) {
+    console.warn('Request missing preset ID');
     return res.status(400).send('Missing preset ID');
   }
 
-  let data;
+  console.log(`Received embed request for ID: ${id}`);
+
+  let data, img;
   try {
     const json = await getFileContent(`presets/${id}.json`);
+    console.log(`Successfully fetched preset JSON for ID: ${id}`);
     data = JSON.parse(json);
+    console.log(`Parsed preset data:`, data);
+
+    img = await getImageUrl(id);
+    console.log(`Generated image URL: ${img}`);
   } catch (err) {
     if (err.status === 404) {
+      console.warn(`Preset not found for ID: ${id}`);
       return res.status(404).send('Preset not found');
     }
     console.error('presetEmbed error:', err);
@@ -33,9 +42,7 @@ async function presetEmbedHandler(req, res) {
   const title = `PVME Preset: ${data.presetName || id}`;
   const desc  = `View my PVME preset: ${data.presetName || id}`;
   const v     = Date.now();
-  const img   = await getImageUrl(id);
 
-  // choose front-end root based on environment
   const isDev = process.env.NODE_ENV === 'development';
   const clientRoot = isDev ? DEV_CLIENT_URL : WEB_CLIENT_URL;
   const url = `${clientRoot}/#/${id}`;
@@ -54,11 +61,10 @@ async function presetEmbedHandler(req, res) {
   <body>Redirecting…</body>
 </html>`;
 
+  console.log(`Responding with embed HTML for ID: ${id}`);
+
   res.setHeader('Content-Type', 'text/html');
-  res.setHeader(
-    'Cache-Control',
-    `public, max-age=${EMBED_CACHE_SECONDS}`
-  );
+  res.setHeader('Cache-Control', `public, max-age=${EMBED_CACHE_SECONDS}`);
   return res.status(200).send(html);
 }
 

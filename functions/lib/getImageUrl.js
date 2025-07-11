@@ -18,7 +18,7 @@ async function getImageUrl(presetId) {
 
   const [exists] = await file.exists();
   if (!exists) {
-    const renderUrl = `https://${PROJECT_ID}.web.app/renderPresetImage?id=${presetId}`;
+    const renderUrl = `https://${PROJECT_ID}.a.run.app/renderPresetImage?id=${presetId}`;
     const response = await fetch(renderUrl);
     if (!response.ok) {
       const body = await response.text();

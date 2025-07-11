@@ -41,7 +41,7 @@ async function renderPresetImageHandler(req, res) {
 
   // 3) Return the fresh PNG URL in JSON (with cache‐bust)
   const { getImageUrl } = require('../lib/getImageUrl');
-  const imageUrl = getImageUrl(id);
+  const imageUrl = await getImageUrl(id);
   return res.status(200).json({ imageUrl });
 }
 
