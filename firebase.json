@@ -3,6 +3,7 @@
     {
       "source": "functions",
       "codebase": "default",
+      "runtime": "nodejs20",
       "ignore": [
         "node_modules",
         ".git",
@@ -11,11 +12,11 @@
         "*.local"
       ],
       "environmentVariables": {
-        "GITHUB_TOKEN": "projects/just-amp-462520-i5/secrets/github-token/versions/latest",
-        "GITHUB_WEBHOOK_SECRET": "projects/just-amp-462520-i5/secrets/github-webhook-secret/versions/latest",
-        "GITHUB_OWNER": "projects/just-amp-462520-i5/secrets/github-owner/versions/latest",
-        "GITHUB_REPO": "projects/just-amp-462520-i5/secrets/github-repo/versions/latest",
-        "GITHUB_BRANCH": "projects/just-amp-462520-i5/secrets/github-branch/versions/latest"
+        "GITHUB_TOKEN": "projects/pvmebackend/secrets/GITHUB_TOKEN/versions/latest",
+        "GITHUB_WEBHOOK_SECRET": "projects/pvmebackend/secrets/GITHUB_WEBHOOK_SECRET/versions/latest",
+        "GITHUB_OWNER": "projects/pvmebackend/secrets/GITHUB_OWNER/versions/latest",
+        "GITHUB_REPO": "projects/pvmebackend/secrets/GITHUB_REPO/versions/latest",
+        "GITHUB_BRANCH": "projects/pvmebackend/secrets/GITHUB_BRANCH/versions/latest"
       }
     }
   ],

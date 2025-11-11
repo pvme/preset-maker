@@ -51,7 +51,7 @@ async function resolveAllowedOrigin(origin, req) {
     if (req.method === 'OPTIONS') {
       return origin;
     }
-    const expectedSecret = await getSecret('vite-dev-secret');
+    const expectedSecret = await getSecret('VITE-DEV-SECRET');
     const providedSecret = req.get('X-Dev-Secret');
     if (providedSecret === expectedSecret) {
       return origin;

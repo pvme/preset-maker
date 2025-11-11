@@ -11,10 +11,10 @@ const { getSecret } = require('./secrets');
  */
 async function getGithubConfig() {
   const [GITHUB_TOKEN, GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH] = await Promise.all([
-    process.env.GITHUB_TOKEN || getSecret('github-token'),
-    process.env.GITHUB_OWNER || getSecret('github-owner'),
-    process.env.GITHUB_REPO || getSecret('github-repo'),
-    process.env.GITHUB_BRANCH || getSecret('github-branch')
+    process.env.GITHUB_TOKEN || getSecret('GITHUB_TOKEN'),
+    process.env.GITHUB_OWNER || getSecret('GITHUB_OWNER'),
+    process.env.GITHUB_REPO || getSecret('GITHUB_REPO'),
+    process.env.GITHUB_BRANCH || getSecret('GITHUB_BRANCH')
   ]);
 
   if (!GITHUB_TOKEN || !GITHUB_OWNER || !GITHUB_REPO || !GITHUB_BRANCH) {

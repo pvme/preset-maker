@@ -1,6 +1,6 @@
 # PVME Preset Server
 
-A set of Firebase Cloud Functions to store, render, and embed **presets** for PVME. These functions use a GitHub repo as the JSON store (`https://github.com/rsnx222/pvme-preset-store`), and render images via node-canvas and Google Cloud Storage.
+A set of Firebase Cloud Functions to store, render, and embed **presets** for PVME. These functions use a GitHub repo as the JSON store (`https://github.com/pvme/preset-maker-storage`), and render images via node-canvas and Google Cloud Storage.
 
 ---
 
