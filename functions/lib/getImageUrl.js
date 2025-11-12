@@ -2,7 +2,7 @@
 
 const { Storage } = require('@google-cloud/storage');
 const fetch = require('node-fetch');
-const { BUCKET_NAME } = require('../config');
+const { BUCKET_NAME, RENDER_FUNCTION_URL } = require('../config');
 
 const storage = new Storage();
 const EMULATOR_HOST = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
@@ -18,7 +18,7 @@ async function getImageUrl(presetId) {
 
   const [exists] = await file.exists();
   if (!exists) {
-    const renderUrl = `https://${PROJECT_ID}.a.run.app/renderPresetImage?id=${presetId}`;
+    const renderUrl = `${RENDER_FUNCTION_URL}?id=${presetId}`;
     const response = await fetch(renderUrl);
     if (!response.ok) {
       const body = await response.text();

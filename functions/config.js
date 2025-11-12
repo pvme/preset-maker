@@ -6,4 +6,5 @@ module.exports = {
   WEB_CLIENT_URL: process.env.WEB_CLIENT_URL || 'https://pvme.io/preset-maker',
   DEV_CLIENT_URL: process.env.DEV_CLIENT_URL || 'http://localhost:3000/preset-maker',
   EMBED_CACHE_SECONDS: parseInt(process.env.EMBED_CACHE_SECONDS, 10) || 86400,
+  RENDER_FUNCTION_URL: process.env.RENDER_FUNCTION_URL || 'https://renderpresetimagev2-bi6xdqcqpq-uc.a.run.app',
 };
