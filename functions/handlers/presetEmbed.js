@@ -100,7 +100,7 @@ async function presetEmbedHandler(req, res) {
   console.log(`Responding with embed HTML for ID: ${id}`);
 
   res.setHeader('Content-Type', 'text/html');
-  res.setHeader('Cache-Control', `public, max-age=${EMBED_CACHE_SECONDS}`);
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
   return res.status(200).send(html);
 }
 
