@@ -1,159 +1,223 @@
-# PVME Preset Server
+# PVME Preset Server — Firebase Functions (V2)
 
-A set of Firebase Cloud Functions to store, render, and embed **presets** for PVME. These functions use a GitHub repo as the JSON store (`https://github.com/pvme/preset-maker-storage`), and render images via node-canvas and Google Cloud Storage.
+This project provides a set of Firebase Cloud Functions used by the PVME Preset Maker to **store**, **retrieve**, **render**, and **embed** RuneScape 3 presets.  
+Preset JSON files are stored in a GitHub repository, and preset images are rendered using `node-canvas` and stored in Google Cloud Storage.
 
 ---
 
-## 1. About This Repo
+# 1. Overview of Responsibilities
 
-### Features
+| Function | Responsibility |
+|---------|----------------|
+| **uploadPresetV2** | Validates CORS, saves/upserts preset JSON to GitHub, updates `preset-index.json`, returns ID + image URL |
+| **getPresetV2** | Validates CORS, fetches preset JSON from GitHub, returns full preset |
+| **presetEmbedV2** | Generates Open Graph (OG) preview HTML and redirects to the front end |
+| **renderPresetImageV2** | Force-renders a new PNG to GCS; returns its URL |
+| **onPresetWrite** | GitHub webhook — auto‑renders/deletes images on repo updates |
 
-- **Upload**: Save or update preset data (JSON) to GitHub via HTTP
-- **Render Image**: Compose a canvas of items, relics, familiars, and save to GCS
-- **OG Embed**: Serve dynamic Open Graph tags + redirect to front-end
-- **GitHub Webhook**: Automatically regenerate PNG whenever a `presets/*.json` file changes in the repo
+---
 
-### Project Structure
+# 2. Project Structure
 
-```text
-pvme-preset-server/
-├── functions/
-│   ├── assets/               # Fonts & local images (.png, .ttf)
-│   ├── data/                 # JSON metadata (`sorted_items.json`)
-│   ├── config.js             # Shared constants (bucket, URLs)
-│   ├── lib/                  # Canvas & GitHub helper modules
-│   ├── handlers/             # One file per function
-│   ├── index.js              # Entry point (exports)
-│   └── package.json          # Dependencies, scripts
-├── firebase.json             # Emulator & functions config
-├── .firebaserc               # Project aliases
-├── start-dev.js              # Local development startup
-└── README.md                 # (this file)
+```
+functions/
+├── handlers/
+│   ├── uploadPreset.js
+│   ├── getPreset.js
+│   ├── presetEmbed.js
+│   ├── renderPresetImage.js
+│   └── onPresetWrite.js
+├── lib/
+│   ├── github.js
+│   ├── getImageUrl.js
+│   ├── render.js
+│   ├── secrets.js
+│   └── …
+├── assets/        # Fonts & item images used for rendering
+├── data/          # Metadata: item lists, sorted items, etc.
+├── config.js      # Shared config: bucket, URLs, repo info
+├── index.js       # Exported Firebase functions
+└── package.json
 ```
 
 ---
 
-## 2. How to Develop & Test Locally
+# 3. Cloud Function Endpoints (2nd Gen)
+
+## **Endpoint Format**
+
+2nd‑gen Firebase Functions deploy as Cloud Run services using the URL format:
+
+```
+https://<function-name>-<auto-id>-<region>.a.run.app
+```
+
+These URLs are visible in:  
+**Firebase Console → Cloud Functions → Trigger URL**
+
+---
+
+## **Current Deployment (for reference only)**
+
+```
+uploadPresetV2        → https://uploadpresetv2-bi6xdqcqpq-uc.a.run.app
+getPresetV2           → https://getpresetv2-bi6xdqcqpq-uc.a.run.app
+presetEmbedV2         → https://presetembedv2-bi6xdqcqpq-uc.a.run.app
+renderPresetImageV2   → https://renderpresetimagev2-bi6xdqcqpq-uc.a.run.app
+onPresetWrite         → https://onpresetwrite-bi6xdqcqpq-uc.a.run.app
+```
+
+These may change after redeployment.
+
+---
+
+# 4. Function Details (Accurate to Latest Code)
+
+---
+
+## **uploadPresetV2**
+
+### Description
+Uploads or updates a preset JSON file in GitHub and updates the `preset-index.json`.  
+CORS‑protected.
+
+### Behaviour
+- Validates origin:
+  - `https://pvme.io`
+  - `https://rsnx222.github.io`
+  - `http://localhost:3000` (requires matching `X-Dev-Secret`)
+- Parses the JSON body.
+- Normalises ID via `ensurePresetId`.
+- Writes to:  
+  `presets/<id>.json`
+- Updates:  
+  `presets/preset-index.json`
+- Returns JSON containing:
+  ```
+  { id: "<id>", imageUrl: "<gcs-png-url>" }
+  ```
+
+---
+
+## **getPresetV2**
+
+### Description
+Fetches and returns preset JSON directly from GitHub.
+
+### Behaviour
+- Same CORS rules as uploadPresetV2.
+- Reads `presets/<id>.json` from GitHub.
+- Returns the full preset object, including `presetId`.
+
+---
+
+## **presetEmbedV2**
+
+### Description
+Generates an HTML page with Open Graph metadata for Discord, Slack, Twitter, etc., and then redirects to the front end.
+
+### Behaviour
+- Loads preset JSON.
+- Resolves image URL via `getImageUrl`.
+- Builds an HTML document with:
+  - `og:title`
+  - `og:description`
+  - `og:image`
+  - Twitter card metadata
+- Redirects to:
+  - **DEV:** `DEV_CLIENT_URL/#/<id>`
+  - **PROD:** `WEB_CLIENT_URL/#/<id>`
+
+---
+
+## **renderPresetImageV2**
+
+### Description
+Force‑renders a PNG for the preset and uploads it to GCS.
+
+### Behaviour
+- Loads preset JSON from GitHub.
+- Calls `renderAndSaveImage(id, debug)` to generate a fresh image.
+- Uploads to:  
+  `gs://<bucket>/images/<id>.png`
+- Returns:
+  ```
+  { imageUrl: "<gcs-png-url>" }
+  ```
+
+---
+
+## **onPresetWrite**
+
+### Description
+A GitHub webhook handler that auto‑renders or deletes images when preset JSON files change in the repository.
+
+### Behaviour
+For each commit in a push:
+
+#### Added or modified (`presets/*.json`)
+- Extracts ID
+- Calls `renderAndSaveImage` to generate a new PNG
+
+#### Deleted (`presets/*.json`)
+- Deletes `images/<id>.png` from GCS
+
+Signature verification is disabled in development for easier local testing.
+
+---
+
+# 5. Local Development
 
 ### Prerequisites
+- Node **20** (required by `package.json`)
+- Firebase CLI
+- Java 11+
+- `.env.development` or `.env` containing:
+  - `GITHUB_TOKEN`
+  - `GITHUB_OWNER`
+  - `GITHUB_REPO`
+  - `GITHUB_BRANCH`
+  - `VITE-DEV-SECRET`
 
-- Node.js v14+ (or compatible LTS)
-- Firebase CLI (`npm install -g firebase-tools`)
-- A Firebase project with Cloud Functions and Cloud Storage enabled
-- Java 11+ installed for emulators
-- A **GitHub personal access token** in `GITHUB_TOKEN` env var
-- `GITHUB_OWNER`, `GITHUB_REPO` (just the repo name), and `GITHUB_BRANCH` set in `.env.development`
-
-### Emulator Configuration
-
-```jsonc
-// firebase.json
-{
-  "functions": { "source": "functions" },
-  "emulators": {
-    "functions":  { "port": 5001 },
-    "storage":    { "port": 9199, "host": "127.0.0.1" }
-  }
-}
+### Start emulators
+```
+cd functions
+npm install
+npm run dev
 ```
 
-### Local Usage
-
-1. **Install dependencies**
-   ```bash
-   cd functions
-   npm install
-   ```
-
-2. **Start emulators**
-   ```bash
-   npm run dev
-   ```
-
-3. **Invoke endpoints**
-
-   - `uploadPreset`  
-     ```bash
-     curl -X POST "http://localhost:5001/<PROJECT_ID>/us-central1/uploadPreset?id=test123" \
-          -H "Content-Type: application/json" \
-          -d '{"presetName":"Test","inventorySlots":[]}'
-     ```
-
-   - `presetEmbed`  
-     ```bash
-     open "http://localhost:5001/<PROJECT_ID>/us-central1/presetEmbed?id=test123"
-     ```
-
-   - `renderPresetImage`  
-     ```bash
-     open "http://localhost:5001/<PROJECT_ID>/us-central1/renderPresetImage?id=test123"
-     ```
-
-4. **GitHub Webhook**
-   - Push changes to `presets/*.json` in your GitHub repo
-   - The `onPresetWrite` HTTP handler handles `push` events, re-renders and uploads the image
+### Emulator URLs
+2nd‑gen emulator URLs vary; check emulator logs for the active hostnames.
 
 ---
 
-## 3. Live Usage & Deployment
+# 6. Deployment
 
-### Deploy Functions
+2nd‑gen functions will redeploy with new Cloud Run URLs.  
+Check the Firebase console for the latest endpoints.
 
-```bash
+Deploy specific Cloud Functions:
+
+```
+# Deploy one function
+firebase deploy --only functions:uploadPresetV2
+
+# Deploy selected functions
+firebase deploy --only functions:uploadPresetV2,functions:getPresetV2
+
+# Deploy all functions
 firebase deploy --only functions
 ```
 
-You will see URLs for:
-
-- `uploadPreset`
-- `presetEmbed`
-- `renderPresetImage`
-- `onPresetWrite` (webhook endpoint)
 
 ---
 
-### Available Functions
+# 7. Summary Table
 
-#### uploadPreset
-
-```http
-POST https://<REGION>-<PROJECT_ID>.cloudfunctions.net/uploadPreset?id={optionalPresetId}
-Content-Type: application/json
-
-{ /* preset JSON */ }
-```
-
-Creates or updates `presets/{id}.json` in the GitHub repo. Responds with 200 and the image URL.
-
-#### presetEmbed
-
-```http
-GET https://<REGION>-<PROJECT_ID>.cloudfunctions.net/presetEmbed?id={presetId}
-```
-
-Reads JSON from GitHub, builds OG meta tags + HTML redirect to front-end, and returns that HTML.
-
-#### renderPresetImage
-
-```http
-GET https://<REGION>-<PROJECT_ID>.cloudfunctions.net/renderPresetImage?id={presetId}[&debug=true]
-```
-
-Reads JSON from GitHub, re-renders the canvas image, uploads to GCS, and returns `{ imageUrl }` in JSON.
-
-#### onPresetWrite (Webhook)
-
-```js
-// GitHub webhook configured on the repo's Settings -> Webhooks
-POST /onPresetWrite
-Headers: X-Hub-Signature-256, X-GitHub-Event: push
-Body: GitHub push payload
-```
-
-Processes added/modified/deleted `presets/*.json`, rendering or deleting images accordingly.
-
----
-
-## License
-
-Released under the [MIT License](LICENSE).
+| Function               | Type     | CORS | Reads GitHub | Writes GitHub | Renders Image | Writes GCS | Purpose |
+|------------------------|----------|------|--------------|---------------|----------------|------------|---------|
+| **uploadPresetV2**     | HTTP     | ✔    | ✔            | ✔             | —              | —          | Save/update preset |
+| **getPresetV2**        | HTTP     | ✔    | ✔            | —             | —              | —          | Retrieve preset |
+| **presetEmbedV2**      | HTTP     | Public | ✔         | —             | —              | —          | OG tags + redirect |
+| **renderPresetImageV2**| HTTP     | Public | ✔         | —             | ✔              | ✔          | Force-refresh image |
+| **onPresetWrite**      | Webhook  | GitHub | Indirect   | —             | ✔              | ✔          | Auto-render/delete images |
