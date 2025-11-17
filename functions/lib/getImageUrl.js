@@ -6,7 +6,6 @@ const { BUCKET_NAME, RENDER_FUNCTION_URL } = require('../config');
 
 const storage = new Storage();
 const EMULATOR_HOST = process.env.FIREBASE_STORAGE_EMULATOR_HOST;
-const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
 
 /**
  * Checks if an image exists. If missing, triggers render.
@@ -26,6 +25,7 @@ async function getImageUrl(presetId) {
     }
   }
 
+  // Emulator route (unchanged)
   if (EMULATOR_HOST) {
     const host = EMULATOR_HOST.startsWith('http')
       ? EMULATOR_HOST
@@ -34,7 +34,9 @@ async function getImageUrl(presetId) {
     return `${host}/v0/b/${BUCKET_NAME}/o/${objectPath}?alt=media&cacheBust=${cacheBust}`;
   }
 
-  return `https://storage.googleapis.com/${BUCKET_NAME}/${imagePath}?v=${cacheBust}`;
+  // 🔥 NEW: Firebase Storage production URL
+  const objectPath = encodeURIComponent(imagePath);
+  return `https://firebasestorage.googleapis.com/v0/b/${BUCKET_NAME}/o/${objectPath}?alt=media&cacheBust=${cacheBust}`;
 }
 
 module.exports = { getImageUrl };
