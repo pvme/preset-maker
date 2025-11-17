@@ -1,6 +1,6 @@
-# PVME Preset Server — Firebase Functions (V2)
+# PvME Preset Server — Firebase Functions (V2)
 
-This project provides a set of Firebase Cloud Functions used by the PVME Preset Maker to **store**, **retrieve**, **render**, and **embed** RuneScape 3 presets.  
+This project provides a set of Firebase Cloud Functions used by the PvME Preset Maker to **store**, **retrieve**, **render**, and **embed** RuneScape 3 presets.  
 Preset JSON files are stored in a GitHub repository, and preset images are rendered using `node-canvas` and stored in Google Cloud Storage.
 
 ---

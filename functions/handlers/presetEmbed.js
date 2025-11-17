@@ -75,8 +75,8 @@ async function presetEmbedHandler(req, res) {
     return res.status(500).send('Error loading preset');
   }
 
-  const title = `PVME Preset: ${data.presetName || id}`;
-  const desc  = `View my PVME preset: ${data.presetName || id}`;
+  const title = `PvME Preset: ${data.presetName || id}`;
+  const desc  = `View my PvME preset: ${data.presetName || id}`;
   const v     = Date.now();
 
   const isDev = process.env.NODE_ENV === 'development';
