@@ -10,7 +10,7 @@ const { getImageUrl } = require('../lib/getImageUrl');
 
 /**
  * HTTP handler: /embedPreset?id=<presetId>
- * Reads the preset JSON from GitHub, constructs OG meta tags, and redirects.
+ * Serves OG metadata to bots and redirects human users to the app.
  */
 async function presetEmbedHandler(req, res) {
   const id = req.query.id;
@@ -20,6 +20,42 @@ async function presetEmbedHandler(req, res) {
   }
 
   console.log(`Received embed request for ID: ${id}`);
+
+  // -------------------------------------------------------
+  // USER-AGENT DETECTION
+  // -------------------------------------------------------
+  const ua = (req.get('user-agent') || '').toLowerCase();
+
+  // Bots that should receive OG metadata
+  const botKeywords = [
+    'discord',
+    'twitterbot',
+    'slackbot',
+    'facebook',
+    'whatsapp',
+    'linkedin',
+    'reddit',
+    'telegram',
+    'bot'
+  ];
+
+  const isKnownBot = botKeywords.some(k => ua.includes(k));
+
+  // Human browsers typically include "mozilla" and no bot keywords
+  const isHumanBrowser = ua.includes('mozilla') && !isKnownBot;
+
+  // -------------------------------------------------------
+  // HUMAN USERS → REDIRECT BEFORE ANY WORK
+  // -------------------------------------------------------
+  if (isHumanBrowser) {
+    const isDev = process.env.NODE_ENV === 'development';
+    const clientRoot = isDev ? DEV_CLIENT_URL : WEB_CLIENT_URL;
+    return res.redirect(302, `${clientRoot}/#/${id}`);
+  }
+
+  // -------------------------------------------------------
+  // BOT MODE — Return full OG metadata HTML
+  // -------------------------------------------------------
 
   let data, img;
   try {
