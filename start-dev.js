@@ -10,7 +10,7 @@ async function main() {
     '.firebase',
     'emulator',
     'storage',
-    'pvme-images',
+    'preset-images',
     'images'
   );
   fs.mkdirSync(imagesDir, { recursive: true });
