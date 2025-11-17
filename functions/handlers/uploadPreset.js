@@ -1,8 +1,10 @@
 // functions/handlers/uploadPreset.js
 
+const admin = require('firebase-admin');
 const { getImageUrl } = require('../lib/getImageUrl');
-const { ensurePresetId, upsertJsonFile, getFileContent } = require('../lib/github');
+const { ensurePresetId, upsertJsonFile, getFileContent, getFileSha } = require('../lib/github');
 const { getSecret } = require('../lib/secrets');
+const { getTrustedUsers } = require('../lib/getTrustedUsers');
 
 // Only public origins go here
 const ALLOWED_ORIGINS = ['https://pvme.io', 'https://rsnx222.github.io'];
@@ -29,6 +31,32 @@ async function uploadPresetHandler(req, res) {
     const presetId = ensurePresetId(rawId);
     const filePath = `presets/${presetId}.json`;
 
+    const existingSha = await getFileSha(filePath);         
+    const isCreate = !existingSha;                          
+
+    if (!isCreate) {                                        
+      const authHeader = req.get('Authorization') || "";    
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+
+      if (!token) {                                         
+        return res.status(401).send("Missing auth token for update");
+      }
+
+      let decoded;                                          
+      try {
+        decoded = await admin.auth().verifyIdToken(token);  
+      } catch (err) {
+        return res.status(401).send("Invalid auth token");
+      }
+
+      const username = decoded.username;                    
+      const trusted = await getTrustedUsers();              
+
+      if (!trusted.includes(username)) {                    
+        return res.status(403).send("Not allowed to update cloud presets");
+      }
+    }
+
     const presetName = body.presetName ?? 'Unnamed preset';
     const commitMessage = `Save preset: ${presetName}`;
 
@@ -50,6 +78,7 @@ async function uploadPresetHandler(req, res) {
     return res.status(200).send({
       id: presetId,
       imageUrl: getImageUrl(presetId),
+      created: isCreate
     });
 
   } catch (err) {

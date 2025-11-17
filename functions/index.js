@@ -24,6 +24,8 @@ const { presetEmbedHandler } = require("./handlers/presetEmbed");
 const { renderPresetImageHandler } = require("./handlers/renderPresetImage");
 const { onPresetWriteHandler } = require("./handlers/onPresetWrite");
 const { getPresetHandler } = require("./handlers/getPreset");
+const { authStartHandler } = require('./handlers/authStart');
+const { authCallbackHandler } = require('./handlers/authCallback');
 
 // 4) Exports
 
@@ -32,6 +34,8 @@ exports.uploadPresetV2 = onRequest({ region: REGION }, uploadPresetHandler);
 exports.getPresetV2 = onRequest({ region: REGION }, getPresetHandler);
 exports.presetEmbedV2 = onRequest({ region: REGION }, presetEmbedHandler);
 exports.renderPresetImageV2 = onRequest({ region: REGION }, renderPresetImageHandler);
+exports.authStartV2 = onRequest({ region: REGION }, authStartHandler);
+exports.authCallbackV2 = onRequest({ region: REGION }, authCallbackHandler);
 
 // — GitHub webhook: re-render images on GitHub preset updates
 exports.onPresetWrite = onRequest(
