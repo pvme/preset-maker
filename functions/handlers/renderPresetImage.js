@@ -34,6 +34,14 @@ async function renderPresetImageHandler(req, res) {
   // 2) Always re-render the image
   try {
     await renderAndSaveImage(id, Boolean(req.query.debug));
+    const file = bucket.file(`images/${id}.png`);
+    const { v4: uuidv4 } = require("uuid");
+
+    await file.setMetadata({
+      metadata: {
+        firebaseStorageDownloadTokens: uuidv4()
+      }
+    });
   } catch (err) {
     console.error(`Error re-rendering preset ${id}:`, err);
     return res.status(500).send(err.message || err.toString());

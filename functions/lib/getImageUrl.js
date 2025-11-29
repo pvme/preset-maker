@@ -34,8 +34,12 @@ async function getImageUrl(presetId) {
     return `${host}/v0/b/${BUCKET_NAME}/o/${objectPath}?alt=media&cacheBust=${cacheBust}`;
   }
 
+  const [meta] = await file.getMetadata();
+  const token = meta.metadata?.firebaseStorageDownloadTokens;
+
   const objectPath = encodeURIComponent(imagePath);
-  return `https://firebasestorage.googleapis.com/v0/b/${BUCKET_NAME}/o/${objectPath}?alt=media&cacheBust=${cacheBust}`;
+  return `https://firebasestorage.googleapis.com/v0/b/${BUCKET_NAME}/o/${objectPath}?alt=media&token=${token}`;
+
 }
 
 module.exports = { getImageUrl };
