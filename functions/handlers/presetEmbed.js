@@ -76,7 +76,6 @@ async function presetEmbedHandler(req, res) {
   }
 
   const title = `PvME Preset: ${data.presetName || id}`;
-  const desc  = `View my PvME preset: ${data.presetName || id}`;
   const v     = Date.now();
 
   const isDev = process.env.NODE_ENV === 'development';
@@ -87,7 +86,6 @@ async function presetEmbedHandler(req, res) {
 <html>
   <head>
     <meta property="og:title"       content="${title}" />
-    <meta property="og:description" content="${desc}" />
     <meta property="og:image"       content="${img}?v=${v}" />
     <meta property="og:url"         content="${url}" />
     <meta property="og:type"        content="website" />
