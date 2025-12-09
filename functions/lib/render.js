@@ -140,29 +140,7 @@ async function resolveSlotIcon(slot, iconMap, slotType) {
     const rawLabel = slot.label || slot.name || "";
     const label = rawLabel.trim().toLowerCase();
 
-    // 1) Emoji lookup
-    const emojiId = iconMap[label];
-    if (emojiId) {
-        const discordUrl = `https://cdn.discordapp.com/emojis/${emojiId}.png`;
-        const pvmeUrl = `https://img.pvme.io/images/${emojiId}.png`;
-
-        const imgDiscord = await tryLoad(discordUrl);
-        if (imgDiscord) {
-            if (DEBUG_ICON_LOOKUP) console.log(`[ICON] Found ${label} at Discord emoji CDN`);
-            return { ...slot, image: discordUrl };
-        }
-
-        const imgPvme = await tryLoad(pvmeUrl);
-        if (imgPvme) {
-            if (DEBUG_ICON_LOOKUP) console.log(`[ICON] Found ${label} at PVME.io`);
-            return { ...slot, image: pvmeUrl };
-        }
-
-        if (DEBUG_ICON_LOOKUP)
-            console.log(`[ICON] ${label} → emoji found but both CDNs failed`);
-    }
-
-    // 2) fallback by slotType
+    // 1) Search by slotType
     if (slotType === "inventory" || slotType === "equipment") {
         const items = await loadSortedItems();
         if (items[label]) {
@@ -185,6 +163,28 @@ async function resolveSlotIcon(slot, iconMap, slotType) {
             if (DEBUG_ICON_LOOKUP) console.log(`[ICON] ${label} found in sorted_relics.json`);
             return { ...slot, image: relics[label] };
         }
+    }
+
+    // 2) Fallback to CDN lookup
+    const emojiId = iconMap[label];
+    if (emojiId) {
+        const discordUrl = `https://cdn.discordapp.com/emojis/${emojiId}.png`;
+        const pvmeUrl = `https://img.pvme.io/images/${emojiId}.png`;
+
+        const imgDiscord = await tryLoad(discordUrl);
+        if (imgDiscord) {
+            if (DEBUG_ICON_LOOKUP) console.log(`[ICON] Found ${label} at Discord emoji CDN`);
+            return { ...slot, image: discordUrl };
+        }
+
+        const imgPvme = await tryLoad(pvmeUrl);
+        if (imgPvme) {
+            if (DEBUG_ICON_LOOKUP) console.log(`[ICON] Found ${label} at PVME.io`);
+            return { ...slot, image: pvmeUrl };
+        }
+
+        if (DEBUG_ICON_LOOKUP)
+            console.log(`[ICON] ${label} → emoji found but both CDNs failed`);
     }
 
     // 5) fallback 404
