@@ -40,7 +40,7 @@ async function getPresetHandler(req, res) {
 async function resolveAllowedOrigin(origin, req) {
   console.log('resolveAllowedOrigin: origin =', origin);
 
-  if (!origin) return null;
+  if (!origin) return '*'
 
   if (ALLOWED_ORIGINS.includes(origin)) {
     console.log('resolveAllowedOrigin: allowed public origin');
