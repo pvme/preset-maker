@@ -38,12 +38,29 @@ function normaliseRelicOrFamiliar(entry) {
   return { id: '' };
 }
 
+function normaliseBreakdown(breakdown) {
+  if (!Array.isArray(breakdown)) return [];
+
+  return breakdown
+    .filter(b =>
+      b &&
+      (b.slotType === 'inventory' || b.slotType === 'equipment') &&
+      Number.isInteger(b.slotIndex)
+    )
+    .map(b => ({
+      slotType: b.slotType,
+      slotIndex: b.slotIndex,
+      description: String(b.description ?? '')
+    }));
+}
+
 function normalisePresetToV2(input) {
   return {
     presetName: input.presetName ?? 'Unnamed preset',
     presetNotes: input.presetNotes ?? '',
     equipmentSlots: normaliseSlotArray(input.equipmentSlots, 14),
     inventorySlots: normaliseSlotArray(input.inventorySlots, 28),
+    breakdown: normaliseBreakdown(input.breakdown),
     relics: {
       primaryRelics: (input.relics?.primaryRelics || []).map(normaliseRelicOrFamiliar),
       alternativeRelics: (input.relics?.alternativeRelics || []).map(normaliseRelicOrFamiliar)
