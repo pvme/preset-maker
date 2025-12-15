@@ -180,7 +180,10 @@ async function renderAndSaveImage(id) {
       ctx.fillStyle = "white";
       ctx.font = "700 14px Roboto, Arial, sans-serif";
       ctx.fillText(
-        slot.name || slot.label,
+        slot.name ||
+        slot.label ||
+        iconMap[slot.id]?.name ||
+        "",
         t.x + 36,
         t.y + t.h / 2
       );
