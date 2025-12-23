@@ -9,30 +9,50 @@ const {
 function resolveSlot(slot, iconMap) {
   if (!slot) return null;
 
-  const key =
-    (slot.label || slot.id || slot.name || "").trim().toLowerCase();
+  const idKey = slot.id?.trim().toLowerCase();
+  const labelKey = slot.label?.trim().toLowerCase();
+  const nameKey = slot.name?.replace(/\s+/g, "").toLowerCase();
 
-  if (!key) return null;
+  // Empty slot → render nothing
+  if (!idKey && !labelKey && !nameKey) {
+    return null;
+  }
 
-  const emoji = iconMap[key];
+  // Defensive guard for bad cache
+  if (!iconMap?.byId) {
+    console.error("Invalid iconMap structure", iconMap);
+    return { ...slot, image: FALLBACK_ICON };
+  }
+
+  let emoji = null;
+
+  if (idKey && iconMap.byId[idKey]) {
+    emoji = iconMap.byId[idKey];
+  } else if (labelKey && iconMap.byLabel[labelKey]) {
+    emoji = iconMap.byLabel[labelKey];
+  } else if (nameKey && iconMap.byName[nameKey]) {
+    emoji = iconMap.byName[nameKey];
+  }
 
   if (emoji?.emoji_id) {
-    return { ...slot, image: `${DISCORD_CDN}${emoji.emoji_id}.png` };
+    return {
+      ...slot,
+      name: slot.name || slot.label || emoji.name,
+      image: `${DISCORD_CDN}${emoji.emoji_id}.png`,
+    };
   }
 
   if (emoji?.image) {
     return {
       ...slot,
+      name: slot.name || slot.label || emoji.name,
       image: emoji.image.startsWith("http")
         ? emoji.image
         : `${PVME_CDN}${emoji.image}`,
     };
   }
 
-  if (slot.image) {
-    return { ...slot, image: slot.image };
-  }
-
+  // At this point: non-empty slot but unresolved → fallback is correct
   return { ...slot, image: FALLBACK_ICON };
 }
 

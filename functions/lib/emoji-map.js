@@ -7,7 +7,8 @@ const EMOJI_MAP_URL =
 const PVME_CDN = "https://img.pvme.io/images/";
 const DISCORD_CDN = "https://cdn.discordapp.com/emojis/";
 
-let ICON_LOOKUP = null;
+// IMPORTANT: new cache name to avoid warm-instance poisoning
+let ICON_LOOKUP_V2 = null;
 
 async function rawGithubJSONRequest(url) {
   const res = await fetch(url);
@@ -16,31 +17,49 @@ async function rawGithubJSONRequest(url) {
 }
 
 async function loadIconMap() {
-  if (ICON_LOOKUP) return ICON_LOOKUP;
+  if (ICON_LOOKUP_V2) return ICON_LOOKUP_V2;
 
   const json = await rawGithubJSONRequest(EMOJI_MAP_URL);
-  const map = {};
+
+  const map = {
+    byId: {},
+    byLabel: {},
+    byName: {},
+  };
 
   for (const category of json.categories) {
     for (const emoji of category.emojis) {
       if (!emoji.id) continue;
 
-      const id = emoji.id.toLowerCase();
-      map[id] = emoji;
+      const idKey = emoji.id.toLowerCase();
+      map.byId[idKey] = emoji;
 
+      // ID aliases behave exactly like IDs
       if (Array.isArray(emoji.id_aliases)) {
         for (const alias of emoji.id_aliases) {
-          map[alias.toLowerCase()] = emoji;
+          map.byId[alias.toLowerCase()] = emoji;
         }
       }
 
+      // Optional explicit label (secondary)
+      if (emoji.label) {
+        const labelKey = emoji.label.trim().toLowerCase();
+        if (!map.byLabel[labelKey]) {
+          map.byLabel[labelKey] = emoji;
+        }
+      }
+
+      // Name is last-resort fallback only
       if (emoji.name) {
-        map[emoji.name.replace(/\s+/g, "").toLowerCase()] = emoji;
+        const nameKey = emoji.name.replace(/\s+/g, "").toLowerCase();
+        if (!map.byName[nameKey]) {
+          map.byName[nameKey] = emoji;
+        }
       }
     }
   }
 
-  ICON_LOOKUP = map;
+  ICON_LOOKUP_V2 = map;
   return map;
 }
 
