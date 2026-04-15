@@ -25,6 +25,7 @@ async function loadIconMap() {
     byId: {},
     byLabel: {},
     byName: {},
+    bySlot: {},
   };
 
   for (const category of json.categories) {
@@ -39,6 +40,13 @@ async function loadIconMap() {
         for (const alias of emoji.id_aliases) {
           map.byId[alias.toLowerCase()] = emoji;
         }
+      }
+
+      if (typeof emoji.preset_slot === "number") {
+        if (!map.bySlot[emoji.preset_slot]) {
+          map.bySlot[emoji.preset_slot] = [];
+        }
+        map.bySlot[emoji.preset_slot].push(emoji);
       }
 
       // Optional explicit label (secondary)

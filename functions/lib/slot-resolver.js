@@ -1,10 +1,8 @@
 // lib/slot-resolver.js
 
-const {
-  FALLBACK_ICON,
-  PVME_CDN,
-  DISCORD_CDN,
-} = require("./emoji-map");
+const { FALLBACK_ICON, PVME_CDN, DISCORD_CDN } = require("./emoji-map");
+
+const { SLOT_LABEL_TO_PRESET_SLOT } = require("./equipment-slots");
 
 function resolveSlot(slot, iconMap) {
   if (!slot) return null;
@@ -26,12 +24,31 @@ function resolveSlot(slot, iconMap) {
 
   let emoji = null;
 
+  // 1. ID (strongest)
   if (idKey && iconMap.byId[idKey]) {
     emoji = iconMap.byId[idKey];
-  } else if (labelKey && iconMap.byLabel[labelKey]) {
+  }
+
+  // 2. Explicit label
+  else if (labelKey && iconMap.byLabel[labelKey]) {
     emoji = iconMap.byLabel[labelKey];
-  } else if (nameKey && iconMap.byName[nameKey]) {
+  }
+
+  // 3. Name fallback
+  else if (nameKey && iconMap.byName[nameKey]) {
     emoji = iconMap.byName[nameKey];
+  }
+
+  // 4. Slot label (e.g., "cape")
+  else if (labelKey && SLOT_LABEL_TO_PRESET_SLOT[labelKey]) {
+    const slotNum = SLOT_LABEL_TO_PRESET_SLOT[labelKey];
+    emoji = iconMap.bySlot?.[slotNum]?.[0];
+  }
+
+  // 5. Slot number ("2")
+  else if (idKey && !isNaN(Number(idKey))) {
+    const slotNum = Number(idKey);
+    emoji = iconMap.bySlot?.[slotNum]?.[0];
   }
 
   if (emoji?.emoji_id) {
@@ -58,7 +75,7 @@ function resolveSlot(slot, iconMap) {
 
 function resolveArray(arr, iconMap) {
   if (!Array.isArray(arr)) return [];
-  return arr.map(s => resolveSlot(s, iconMap));
+  return arr.map((s) => resolveSlot(s, iconMap));
 }
 
 module.exports = {
