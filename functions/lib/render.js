@@ -8,6 +8,7 @@ const { drawCentered, drawFitted, queueSection } = require("./canvas");
 const { loadIconMap } = require("./emoji-map");
 const { resolveArray } = require("./slot-resolver");
 const { loadLocal } = require("./assets");
+const { normalizePresetToV2 } = require("./normalizePreset");
 const { BUCKET_NAME } = require("../config");
 
 const storage = new Storage();
@@ -19,18 +20,22 @@ const bucket = storage.bucket(BUCKET_NAME);
 
 async function renderAndSaveImage(id) {
   const presetJson = await getFileContent(`presets/${id}.json`);
-  const preset = JSON.parse(presetJson);
+  const preset = normalizePresetToV2(JSON.parse(presetJson));
 
   const iconMap = await loadIconMap();
 
   preset.inventorySlots = resolveArray(preset.inventorySlots, iconMap);
   preset.equipmentSlots = resolveArray(preset.equipmentSlots, iconMap);
 
-  preset.relics.primaryRelics =
-    resolveArray(preset.relics.primaryRelics, iconMap);
+  preset.relics.primaryRelics = resolveArray(
+    preset.relics.primaryRelics,
+    iconMap,
+  );
 
-  preset.familiars.primaryFamiliars =
-    resolveArray(preset.familiars.primaryFamiliars, iconMap);
+  preset.familiars.primaryFamiliars = resolveArray(
+    preset.familiars.primaryFamiliars,
+    iconMap,
+  );
 
   const [bgInvEq, bgMain, slotBg] = await Promise.all([
     loadLocal("bgInventAndEquipment.png"),
@@ -118,10 +123,10 @@ async function renderAndSaveImage(id) {
     inventory.sx,
     inventory.sy,
     inventory.gx,
-    inventory.gy
+    inventory.gy,
   );
 
-  (await Promise.all(invTasks)).forEach(t => {
+  (await Promise.all(invTasks)).forEach((t) => {
     if (!t) return;
     drawCentered(ctx, t.img, t.x, t.y, t.w, t.h);
     track(t.y, t.h);
@@ -139,10 +144,10 @@ async function renderAndSaveImage(id) {
     equipment.sx,
     equipment.sy,
     equipment.gx,
-    equipment.gy
+    equipment.gy,
   );
 
-  (await Promise.all(eqTasks)).forEach(t => {
+  (await Promise.all(eqTasks)).forEach((t) => {
     if (!t) return;
     ctx.drawImage(slotBg, t.x, t.y, t.w, t.h);
     drawCentered(ctx, t.img, t.x, t.y, t.w, t.h);
@@ -162,7 +167,7 @@ async function renderAndSaveImage(id) {
       layout.sx,
       layout.sy,
       0,
-      layout.gy
+      layout.gy,
     );
 
     const results = await Promise.all(tasks);
@@ -180,12 +185,9 @@ async function renderAndSaveImage(id) {
       ctx.fillStyle = "white";
       ctx.font = "700 14px Roboto, Arial, sans-serif";
       ctx.fillText(
-        slot.name ||
-        slot.label ||
-        iconMap[slot.id]?.name ||
-        "",
+        slot.name || slot.label || iconMap[slot.id]?.name || "",
         t.x + 36,
-        t.y + t.h / 2
+        t.y + t.h / 2,
       );
 
       track(t.y, t.h);
