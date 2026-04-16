@@ -2,7 +2,7 @@
 
 const { Storage } = require("@google-cloud/storage");
 const { renderAndSaveImage } = require("../lib/render");
-const { getFileContent } = require("../lib/github");
+const { loadPresetSource } = require("../lib/loadPresetSource");
 const { normalizePresetToV2 } = require("../lib/normalizePreset");
 const { BUCKET_NAME } = require("../config");
 
@@ -20,8 +20,8 @@ async function renderPresetImageHandler(req, res) {
   }
 
   try {
-    const content = await getFileContent(`presets/${id}.json`);
-    normalizePresetToV2(JSON.parse(content));
+    const data = await loadPresetSource(id);
+    normalizePresetToV2(data);
   } catch (err) {
     if (err.status === 404) {
       return res.status(404).send("Preset not found");
@@ -31,7 +31,7 @@ async function renderPresetImageHandler(req, res) {
   }
 
   try {
-    await renderAndSaveImage(id, Boolean(req.query.debug));
+    await renderAndSaveImage(id);
     const file = bucket.file(`images/${id}.png`);
     const { v4: uuidv4 } = require("uuid");
 

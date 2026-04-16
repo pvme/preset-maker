@@ -1,6 +1,6 @@
 // functions/handlers/getPreset.js
 
-const { getFileContent } = require("../lib/github");
+const { loadPresetSource } = require("../lib/loadPresetSource");
 const { getSecret } = require("../lib/secrets");
 const { normalizePresetToV2 } = require("../lib/normalizePreset");
 
@@ -29,8 +29,7 @@ async function getPresetHandler(req, res) {
   }
 
   try {
-    const content = await getFileContent(`presets/${id}.json`);
-    const data = JSON.parse(content);
+    const data = await loadPresetSource(id);
     const normalised = normalizePresetToV2(data);
     return res.json({ presetId: id, ...normalised });
   } catch (err) {
