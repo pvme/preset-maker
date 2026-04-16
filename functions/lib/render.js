@@ -1,18 +1,83 @@
-// lib/render.js
-
 const { createCanvas } = require("canvas");
 const { Storage } = require("@google-cloud/storage");
 
 const { getFileContent } = require("./github");
 const { drawCentered, drawFitted, queueSection } = require("./canvas");
 const { loadIconMap } = require("./emoji-map");
-const { resolveArray } = require("./slot-resolver");
+const { resolveArray, resolveSlot } = require("./slot-resolver");
 const { loadLocal } = require("./assets");
 const { normalizePresetToV2 } = require("./normalizePreset");
 const { BUCKET_NAME } = require("../config");
 
 const storage = new Storage();
 const bucket = storage.bucket(BUCKET_NAME);
+
+// -----------------------------------------------------
+// Helpers
+// -----------------------------------------------------
+
+function getSlotDisplayName(slot, iconMap) {
+  if (!slot) return "";
+  return slot.name || slot.label || iconMap?.byId?.[slot.id]?.name || "";
+}
+
+function drawSectionHeading(ctx, text, x, y) {
+  ctx.fillStyle = "white";
+  ctx.font = "700 14px Roboto, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(text, x, y);
+}
+
+async function drawNamedRow(ctx, slot, layout, iconMap, track) {
+  const { x, y, w, h } = layout;
+
+  ctx.strokeStyle = "#485968";
+  ctx.lineWidth = 0.75;
+  ctx.strokeRect(x, y, w, h);
+
+  if (slot?.image) {
+    const { loadImage } = require("canvas");
+    try {
+      const res = await fetch(slot.image);
+      if (res.ok) {
+        const buffer = Buffer.from(await res.arrayBuffer());
+        const img = await loadImage(buffer);
+        drawFitted(ctx, img, x + 4, y + 4, 24, 24);
+      }
+    } catch {
+      // leave icon blank if it fails
+    }
+  }
+
+  ctx.fillStyle = "white";
+  ctx.font = "700 14px Roboto, Arial, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(getSlotDisplayName(slot, iconMap), x + 36, y + h / 2);
+
+  track(y, h);
+}
+
+async function drawNamedList(ctx, items, layout, iconMap, track) {
+  for (let i = 0; i < items.length; i += 1) {
+    const slot = items[i];
+    const rowY = layout.sy + i * (layout.h + layout.gy);
+
+    await drawNamedRow(
+      ctx,
+      slot,
+      {
+        x: layout.sx,
+        y: rowY,
+        w: layout.w,
+        h: layout.h,
+      },
+      iconMap,
+      track,
+    );
+  }
+}
 
 // -----------------------------------------------------
 // MAIN RENDER
@@ -26,16 +91,10 @@ async function renderAndSaveImage(id) {
 
   preset.inventorySlots = resolveArray(preset.inventorySlots, iconMap);
   preset.equipmentSlots = resolveArray(preset.equipmentSlots, iconMap);
-
-  preset.relics.primaryRelics = resolveArray(
-    preset.relics.primaryRelics,
-    iconMap,
-  );
-
-  preset.familiars.primaryFamiliars = resolveArray(
-    preset.familiars.primaryFamiliars,
-    iconMap,
-  );
+  preset.relics = resolveArray(preset.relics, iconMap);
+  preset.AmmoSpells = resolveArray(preset.AmmoSpells, iconMap);
+  preset.familiar = resolveSlot(preset.familiar, iconMap);
+  preset.aspect = resolveSlot(preset.aspect, iconMap);
 
   const [bgInvEq, bgMain, slotBg] = await Promise.all([
     loadLocal("bgInventAndEquipment.png"),
@@ -70,23 +129,14 @@ async function renderAndSaveImage(id) {
     gy: 6,
   };
 
-  const relics = {
-    cols: 1,
-    w: bottomColWidth,
-    h: 32,
-    sx: gutter,
-    sy: headerHeight + bgInvEq.height + gutter,
-    gy: 10,
-  };
+  const bottomStartY = headerHeight + bgInvEq.height + gutter;
+  const headingGap = 18;
+  const rowGap = 10;
+  const rowHeight = 32;
+  const sectionGap = 18;
 
-  const familiars = {
-    cols: 1,
-    w: bottomColWidth,
-    h: 32,
-    sx: gutter + bottomColWidth + gutter,
-    sy: relics.sy,
-    gy: 10,
-  };
+  const leftColX = gutter;
+  const rightColX = gutter + bottomColWidth + gutter;
 
   const canvas = createCanvas(totalWidth, 2000);
   const ctx = canvas.getContext("2d");
@@ -155,47 +205,89 @@ async function renderAndSaveImage(id) {
   });
 
   // -------------------------------------------------
-  // Named lists (Relics / Familiars)
+  // Bottom sections
   // -------------------------------------------------
 
-  async function drawNamedList(items, layout) {
-    const tasks = queueSection(
-      items,
-      1,
-      layout.w,
-      layout.h,
-      layout.sx,
-      layout.sy,
-      0,
-      layout.gy,
-    );
+  let leftY = bottomStartY;
+  let rightY = bottomStartY;
 
-    const results = await Promise.all(tasks);
+  // Aspect
+  drawSectionHeading(ctx, "Aspect", leftColX, leftY + 12);
+  leftY += headingGap;
 
-    results.forEach((t, i) => {
-      if (!t) return;
+  await drawNamedRow(
+    ctx,
+    preset.aspect,
+    {
+      x: leftColX,
+      y: leftY,
+      w: bottomColWidth,
+      h: rowHeight,
+    },
+    iconMap,
+    track,
+  );
 
-      ctx.strokeStyle = "#485968";
-      ctx.lineWidth = 0.75;
-      ctx.strokeRect(t.x, t.y, t.w, t.h);
+  leftY += rowHeight + sectionGap;
 
-      drawFitted(ctx, t.img, t.x + 4, t.y + 4, 24, 24);
+  // Familiar
+  drawSectionHeading(ctx, "Familiar", leftColX, leftY + 12);
+  leftY += headingGap;
 
-      const slot = items[i];
-      ctx.fillStyle = "white";
-      ctx.font = "700 14px Roboto, Arial, sans-serif";
-      ctx.fillText(
-        slot.name || slot.label || iconMap[slot.id]?.name || "",
-        t.x + 36,
-        t.y + t.h / 2,
-      );
+  await drawNamedRow(
+    ctx,
+    preset.familiar,
+    {
+      x: leftColX,
+      y: leftY,
+      w: bottomColWidth,
+      h: rowHeight,
+    },
+    iconMap,
+    track,
+  );
 
-      track(t.y, t.h);
-    });
-  }
+  leftY += rowHeight;
 
-  await drawNamedList(preset.relics.primaryRelics, relics);
-  await drawNamedList(preset.familiars.primaryFamiliars, familiars);
+  // Relics
+  drawSectionHeading(ctx, "Relics", rightColX, rightY + 12);
+  rightY += headingGap;
+
+  await drawNamedList(
+    ctx,
+    preset.relics,
+    {
+      sx: rightColX,
+      sy: rightY,
+      w: bottomColWidth,
+      h: rowHeight,
+      gy: rowGap,
+    },
+    iconMap,
+    track,
+  );
+
+  rightY +=
+    preset.relics.length * rowHeight + (preset.relics.length - 1) * rowGap;
+  rightY += sectionGap;
+
+  // Spell / Ammo
+  drawSectionHeading(ctx, "Spell / Ammo", rightColX, rightY + 12);
+  rightY += headingGap;
+
+  await drawNamedList(
+    ctx,
+    preset.AmmoSpells,
+    {
+      sx: rightColX,
+      sy: rightY,
+      w: bottomColWidth,
+      h: rowHeight,
+      gy: rowGap,
+    },
+    iconMap,
+    track,
+  );
 
   // -------------------------------------------------
   // Trim + save
