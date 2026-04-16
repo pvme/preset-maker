@@ -164,7 +164,7 @@ function normalizePresetToV2(input) {
 
     aspect: input?.aspect ? normaliseSlot(input.aspect) : blankSlot(),
 
-    ammoSpells: normaliseSlotArray(input?.ammoSpells, 3),
+    ammoSpells: normaliseSlotArray(input?.ammoSpells ?? input?.AmmoSpells, 3),
   };
 }
 
