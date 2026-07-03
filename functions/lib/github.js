@@ -67,22 +67,26 @@ async function getFileContent(path) {
   return buf.toString('utf8');
 }
 
-async function upsertJsonFile(path, body, presetId) {
+async function upsertJsonFile(path, body, presetId, options = {}) {
   const { GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH } = await getGithubConfig();
   const octokit = await getOctokit();
   const contentBase64 = Buffer.from(JSON.stringify(body, null, 2)).toString('base64');
   const sha = await getFileSha(path);
+  const message = options.message || (
+    sha
+      ? `Update preset ${presetId}`
+      : `Create preset ${presetId}`
+  );
 
   await octokit.repos.createOrUpdateFileContents({
     owner: GITHUB_OWNER,
     repo: GITHUB_REPO,
     path,
-    message: sha
-      ? `Update preset ${presetId}`
-      : `Create preset ${presetId}`,
+    message,
     content: contentBase64,
     sha,
     branch: GITHUB_BRANCH,
+    ...(options.author ? { author: options.author } : {}),
   });
 
   return presetId;

@@ -42,6 +42,8 @@ async function uploadPresetHandler(req, res) {
 
     const isUpdateIntent = Boolean(rawId);
 
+    let commitAuthor;
+
     if (isUpdateIntent) {
       const authHeader = req.get("Authorization") || "";
       const token = authHeader.startsWith("Bearer ")
@@ -63,6 +65,11 @@ async function uploadPresetHandler(req, res) {
       if (!trusted.includes(decoded.username)) {
         return res.status(403).send("Not allowed to update cloud presets");
       }
+
+      commitAuthor = {
+        name: decoded.username,
+        email: `${decoded.uid}+${decoded.username}@users.noreply.github.com`,
+      };
     }
 
     const v2Preset = normalizePresetToV2(body);
@@ -70,7 +77,10 @@ async function uploadPresetHandler(req, res) {
       ? `Update preset ${presetId}`
       : `Create preset ${presetId}`;
 
-    await upsertJsonFile(filePath, v2Preset, presetId, commitMessage);
+    await upsertJsonFile(filePath, v2Preset, presetId, {
+      message: commitMessage,
+      author: commitAuthor,
+    });
 
     // Update preset index
     const indexPath = "presets/preset-index.json";
@@ -82,7 +92,10 @@ async function uploadPresetHandler(req, res) {
     } catch {}
 
     index.push({ presetId, presetName: v2Preset.presetName });
-    await upsertJsonFile(indexPath, index, "preset-index");
+    await upsertJsonFile(indexPath, index, "preset-index", {
+      message: "Update preset index",
+      author: commitAuthor,
+    });
 
     return res.status(200).send({
       id: presetId,
