@@ -18,6 +18,7 @@ module.exports = {
     "Rcm37",
     "Mioneee",
     "ryyhen",
-    "beausz"
+    "beausz",
+    "Epsilon39"
   ],
 };
