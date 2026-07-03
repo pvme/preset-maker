@@ -84,6 +84,7 @@ async function presetEmbedHandler(req, res) {
 <html>
   <head>
     <meta property="og:title"       content="${title}" />
+    <meta property="og:description" content="Click the link above to view preset and notes" />
     <meta property="og:image"       content="${img}?v=${v}" />
     <meta property="og:url"         content="${url}" />
     <meta property="og:type"        content="website" />
