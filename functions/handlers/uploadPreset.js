@@ -6,8 +6,8 @@ const {
   ensurePresetId,
   upsertJsonFile,
   getFileContent,
+  getFileSha,
 } = require("../lib/github");
-const { getSecret } = require("../lib/secrets");
 const { getTrustedUsers } = require("../lib/getTrustedUsers");
 const { normalizePresetToV2 } = require("../lib/normalizePreset");
 
@@ -39,8 +39,9 @@ async function uploadPresetHandler(req, res) {
     const rawId = req.query.id;
     const presetId = ensurePresetId(rawId);
     const filePath = `presets/${presetId}.json`;
+    const existingSha = await getFileSha(filePath);
 
-    const isUpdateIntent = Boolean(rawId);
+    const isUpdateIntent = Boolean(existingSha);
 
     let commitAuthor;
 
@@ -62,13 +63,18 @@ async function uploadPresetHandler(req, res) {
       }
 
       const trusted = await getTrustedUsers();
-      if (!trusted.includes(decoded.username)) {
+      const trustedUsernames = trusted.map((user) => user.toLowerCase());
+      const username = typeof decoded.username === "string"
+        ? decoded.username.trim()
+        : "";
+
+      if (!trustedUsernames.includes(username.toLowerCase())) {
         return res.status(403).send("Not allowed to update cloud presets");
       }
 
       commitAuthor = {
-        name: decoded.username,
-        email: `${decoded.uid}+${decoded.username}@users.noreply.github.com`,
+        name: username,
+        email: `${decoded.uid}+${username}@users.noreply.github.com`,
       };
     }
 
@@ -118,11 +124,7 @@ async function resolveAllowedOrigin(origin, req) {
   if (ALLOWED_ORIGINS.includes(origin)) return origin;
 
   if (origin === "http://localhost:3000") {
-    const expected = (await getSecret("VITE-DEV-SECRET"))?.trim();
-    const provided = req.get("X-Dev-Secret")?.trim();
-    if (expected && provided === expected) {
-      return origin;
-    }
+    return origin;
   }
 
   return null;
