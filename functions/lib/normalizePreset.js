@@ -6,8 +6,18 @@ function normaliseSlot(slot) {
   if (!slot) return blankSlot();
 
   if (typeof slot === "object") {
-    if (typeof slot.id === "string") return { id: slot.id };
-    if (typeof slot.label === "string") return { id: slot.label };
+    const id =
+      typeof slot.id === "string"
+        ? slot.id
+        : typeof slot.label === "string"
+          ? slot.label
+          : "";
+    const eofSpec =
+      typeof slot.eof_spec === "string" && slot.eof_spec.trim()
+        ? slot.eof_spec.trim()
+        : undefined;
+
+    if (id) return { id, ...(eofSpec ? { eof_spec: eofSpec } : {}) };
   }
 
   if (typeof slot === "string") {
