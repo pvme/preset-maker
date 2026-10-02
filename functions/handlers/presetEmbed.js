@@ -1,12 +1,6 @@
 // functions/functions/presetEmbed.js
 
-const { loadPresetSource } = require("../lib/loadPresetSource");
-const {
-  WEB_CLIENT_URL,
-  DEV_CLIENT_URL,
-  EMBED_CACHE_SECONDS,
-} = require("../config");
-const { getImageUrl } = require("../lib/getImageUrl");
+const { STATIC_EMBED_BASE_URL } = require("../config");
 
 /**
  * HTTP handler: /embedPreset?id=<presetId>
@@ -14,10 +8,16 @@ const { getImageUrl } = require("../lib/getImageUrl");
  */
 async function presetEmbedHandler(req, res) {
   const id = req.query.id;
-  if (!id) {
+  if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,160}$/.test(id)) {
     console.warn("Request missing preset ID");
-    return res.status(400).send("Missing preset ID");
+    return res.status(400).send("Missing or invalid preset ID");
   }
+
+  // Rendering and crawler-ready OG markup now live in preset-maker-storage.
+  // A normal HTTP redirect retains the long-lived presets.pvme.io?id= URL.
+  const target = new URL(STATIC_EMBED_BASE_URL);
+  target.pathname = `${target.pathname.replace(/\/+$/, "")}/${encodeURIComponent(id)}/`;
+  return res.redirect(302, target.href);
 
   console.log(`Received embed request for ID: ${id}`);
 

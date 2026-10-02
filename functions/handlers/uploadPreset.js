@@ -1,7 +1,6 @@
 // functions/handlers/uploadPreset.js
 
 const admin = require("firebase-admin");
-const { getImageUrl } = require("../lib/getImageUrl");
 const {
   ensurePresetId,
   upsertJsonFile,
@@ -105,7 +104,6 @@ async function uploadPresetHandler(req, res) {
 
     return res.status(200).send({
       id: presetId,
-      imageUrl: getImageUrl(presetId),
       created: !isUpdateIntent,
     });
   } catch (err) {
