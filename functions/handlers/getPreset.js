@@ -3,6 +3,7 @@
 const { loadPresetSource } = require("../lib/loadPresetSource");
 const { getSecret } = require("../lib/secrets");
 const { normalizePresetToV2 } = require("../lib/normalizePreset");
+const { getEmbedStatus } = require("../lib/embedStatus");
 
 // Only public origins go here
 const ALLOWED_ORIGINS = ["https://pvme.io", "https://rsnx222.github.io"];
@@ -24,12 +25,18 @@ async function getPresetHandler(req, res) {
   res.set("Access-Control-Allow-Origin", allowOrigin);
 
   const id = req.query.id;
-  if (!id) {
+  if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,160}$/.test(id)) {
     return res.status(400).send("Missing preset ID");
   }
 
   try {
     const data = await loadPresetSource(id);
+    if (req.query.embedStatus !== undefined) {
+      const layout = req.query.embedStatus;
+      if (layout !== "7x4" && layout !== "4x7") return res.status(400).send("Invalid embed layout");
+      res.set("Cache-Control", "no-store");
+      return res.json(await getEmbedStatus(id, layout, data));
+    }
     const normalised = normalizePresetToV2(data);
     return res.json({ presetId: id, ...normalised });
   } catch (err) {
