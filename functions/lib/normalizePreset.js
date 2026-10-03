@@ -172,6 +172,8 @@ function normalizePresetToV2(input) {
 
     relics: normaliseSlotArray(flatRelics, 3),
 
+    prayers: normaliseSlotArray(input?.prayers, 3),
+
     aspect: input?.aspect ? normaliseSlot(input.aspect) : blankSlot(),
 
     ammoSpells: normaliseSlotArray(input?.ammoSpells ?? input?.AmmoSpells, 3),
