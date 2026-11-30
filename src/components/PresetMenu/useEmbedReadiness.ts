@@ -84,7 +84,7 @@ export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey 
     : isDirty ? "Save your changes first so the embed can match this preset."
     : state === "error" ? `Could not check the published embed. Checks retry automatically, or click to retry now.${lastChecked}`
     : state === "ready" ? `The latest saved preset’s ${layoutName} embed is published and ready to copy.${lastChecked}`
-    : checkedAt ? `Your preset is saved. Its ${layoutName} preview is being published separately and can take a few minutes. You can keep using the editor; we check automatically.${lastChecked}`
+    : checkedAt ? `Your preset is saved. Its ${layoutName} preview is being published separately and can take a few minutes. Further cloud saves may delay the latest preview. We check automatically.${lastChecked}`
     : `Checking whether the latest saved preset’s ${layoutName} embed is published.`;
 
   const copyUrl = useCallback(async () => {

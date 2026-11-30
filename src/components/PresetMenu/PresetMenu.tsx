@@ -208,7 +208,7 @@ export const PresetMenu = ({
   };
 
   return (
-    <Paper className="preset-menu__paper">
+    <Paper className="preset-menu__paper" sx={{ pb: embed.pending || embed.canRetry ? 2 : 0 }}>
       <Grid
         container
         justifyContent="space-between"
@@ -452,11 +452,20 @@ export const PresetMenu = ({
           severity={embed.canRetry ? "warning" : "info"}
           icon={embed.pending ? <CircularProgress size={20} color="inherit" /> : undefined}
           action={embed.canRetry ? <Button color="inherit" size="small" onClick={embed.retry}>Check again</Button> : undefined}
-          sx={{ mx: 2, mb: 2 }}
+          sx={{
+            mx: 2,
+            alignItems: "center",
+            bgcolor: "action.hover",
+            color: "text.secondary",
+            border: 1,
+            borderColor: "divider",
+            "& .MuiAlert-icon": { color: "primary.main" },
+            "& .MuiAlert-message": { fontWeight: 400 },
+          }}
         >
           {embed.canRetry && !embed.pending ? "Could not check the embed. We’ll retry automatically, or you can check again now."
-            : embed.takingLonger ? "Embed publishing is taking longer than usual. Your preset is saved; you can keep editing while we check for its preview."
-            : "Your preset is saved. Publishing its embed preview can take a few minutes. You can keep editing while we check automatically."}
+            : embed.takingLonger ? "Preset saved. Embed publishing is taking longer than usual. Further cloud saves may delay the latest preview. We’ll keep checking automatically."
+            : "Preset saved. Publishing its embed preview can take a few minutes. Further cloud saves may delay the latest preview. We’ll check automatically."}
         </Alert>
       )}
 
