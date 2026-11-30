@@ -173,10 +173,8 @@ export const PresetMenu = ({
   const handleUploadToCloud = async () => {
     if (isUploading || !id) return;
 
-    setUploadConfirmOpen(false);
     setAnchorExport(null);
     setIsUploading(true);
-    const finish = beginOperation("Uploading preset to cloud", "Saving your preset online. Please wait…");
 
     try {
       const newId = await CloudPresetStorage.savePreset(preset as any);
@@ -205,7 +203,7 @@ export const PresetMenu = ({
       );
     } finally {
       setIsUploading(false);
-      finish();
+      setUploadConfirmOpen(false);
     }
   };
 
@@ -501,36 +499,51 @@ export const PresetMenu = ({
 
       <Dialog
         open={uploadConfirmOpen}
-        onClose={() => setUploadConfirmOpen(false)}
+        onClose={() => { if (!isUploading) setUploadConfirmOpen(false); }}
+        disableEscapeKeyDown={isUploading}
+        aria-labelledby="upload-preset-title"
+        aria-describedby={isUploading ? "upload-preset-detail" : undefined}
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle>Upload to Cloud</DialogTitle>
+        <DialogTitle id="upload-preset-title">{isUploading ? "Uploading preset to cloud" : "Upload to Cloud"}</DialogTitle>
 
         <DialogContent>
-          <DialogContentText>
-            Once uploaded, this preset will become read-only for most users. To
-            make changes, you will need to either:
-          </DialogContentText>
+          {isUploading ? (
+            <Stack role="status" aria-live="polite" alignItems="center" spacing={3} sx={{ py: 3 }}>
+              <CircularProgress size={48} aria-label="Uploading preset to cloud" />
+              <DialogContentText id="upload-preset-detail" textAlign="center">
+                Saving your preset online. Please wait…
+              </DialogContentText>
+            </Stack>
+          ) : (
+            <>
+              <DialogContentText>
+                Once uploaded, this preset will become read-only for most users. To
+                make changes, you will need to either:
+              </DialogContentText>
 
-          <DialogContentText sx={{ mt: 2 }}>
-            1. Duplicate via the "New Preset" button; or
-            <br />
-            2. Ask a PvME Editing Staff member to update it for you
-          </DialogContentText>
+              <DialogContentText sx={{ mt: 2 }}>
+                1. Duplicate via the "New Preset" button; or
+                <br />
+                2. Ask a PvME Editing Staff member to update it for you
+              </DialogContentText>
+            </>
+          )}
         </DialogContent>
 
-        <DialogActions>
-          <Button onClick={() => setUploadConfirmOpen(false)}>Cancel</Button>
-          <Button
-            onClick={handleUploadToCloud}
-            variant="contained"
-            startIcon={isUploading ? undefined : <CloudIcon />}
-            disabled={isUploading}
-          >
-            {isUploading ? <CircularProgress size={20} /> : "Upload to Cloud"}
-          </Button>
-        </DialogActions>
+        {!isUploading && (
+          <DialogActions>
+            <Button onClick={() => setUploadConfirmOpen(false)}>Cancel</Button>
+            <Button
+              onClick={handleUploadToCloud}
+              variant="contained"
+              startIcon={<CloudIcon />}
+            >
+              Upload to Cloud
+            </Button>
+          </DialogActions>
+        )}
       </Dialog>
     </Paper>
   );
