@@ -22,6 +22,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogActions,
+  Alert,
 } from "@mui/material";
 
 import {
@@ -51,6 +52,7 @@ import { selectPreset } from "../../redux/store/reducers/preset-reducer";
 import { useAuth } from "../../auth/AuthContext";
 import { useStorageMode } from "../../storage/StorageModeContext";
 import { usePresetLoad } from "../../storage/PresetLoadContext";
+import { useGlobalLoading } from "../../storage/GlobalLoadingContext";
 import { CloudPresetStorage } from "../../storage/CloudPresetStorage";
 import {
   addRecentPreset,
@@ -97,6 +99,7 @@ export const PresetMenu = ({
 
   const { mode, setMode, isPresetEditable } = useStorageMode();
   const { isPresetLoading } = usePresetLoad();
+  const { beginOperation } = useGlobalLoading();
   const { isLoggedIn } = useAuth();
 
   const { recentList, refresh, setRecentList } = useRecentPresets();
@@ -157,12 +160,23 @@ export const PresetMenu = ({
     return null;
   })();
 
+  const runWithProgress = async (title: string, text: string, action: () => Promise<unknown>) => {
+    setAnchorExport(null);
+    const finish = beginOperation(title, text);
+    try {
+      return await action();
+    } finally {
+      finish();
+    }
+  };
+
   const handleUploadToCloud = async () => {
     if (isUploading || !id) return;
 
     setUploadConfirmOpen(false);
     setAnchorExport(null);
     setIsUploading(true);
+    const finish = beginOperation("Uploading preset to cloud", "Saving your preset online. Please wait…");
 
     try {
       const newId = await CloudPresetStorage.savePreset(preset as any);
@@ -191,6 +205,7 @@ export const PresetMenu = ({
       );
     } finally {
       setIsUploading(false);
+      finish();
     }
   };
 
@@ -317,7 +332,7 @@ export const PresetMenu = ({
                 onClick={async () => {
                   if (embed.canRetry) { embed.retry(); return; }
                   try {
-                    await copyReadyEmbedLink(embed.copyUrl);
+                    await runWithProgress("Copying embed link", "Checking the latest published preview…", () => copyReadyEmbedLink(embed.copyUrl));
                     enqueueSnackbar("Link copied", { variant: "success" });
                   } catch (error) {
                     const pending = error instanceof Error && error.message === "Embed is not ready yet";
@@ -339,7 +354,7 @@ export const PresetMenu = ({
                 disabled={!clipboardSupported}
                 onClick={async () => {
                   try {
-                    await copyImage();
+                    await runWithProgress("Copying preset image", "Preparing your image for the clipboard…", copyImage);
                     enqueueSnackbar("Image copied", { variant: "success" });
                   } catch {
                     enqueueSnackbar("Could not copy the image. Check that item images have loaded and try again.", { variant: "error" });
@@ -355,7 +370,7 @@ export const PresetMenu = ({
               <MenuItem
                 onClick={async () => {
                   try {
-                    await downloadImage();
+                    await runWithProgress("Downloading preset image", "Rendering your preset image…", downloadImage);
                     enqueueSnackbar("Image downloaded", { variant: "success" });
                   } catch {
                     enqueueSnackbar("Could not download the image. Check that item images have loaded and try again.", { variant: "error" });
@@ -433,6 +448,19 @@ export const PresetMenu = ({
           </Stack>
         </Grid>
       </Grid>
+
+      {(embed.pending || embed.canRetry) && (
+        <Alert
+          severity={embed.canRetry ? "warning" : "info"}
+          icon={embed.pending ? <CircularProgress size={20} color="inherit" /> : undefined}
+          action={embed.canRetry ? <Button color="inherit" size="small" onClick={embed.retry}>Check again</Button> : undefined}
+          sx={{ mx: 2, mb: 2 }}
+        >
+          {embed.canRetry && !embed.pending ? "Could not check the embed. We’ll retry automatically, or you can check again now."
+            : embed.takingLonger ? "Embed publishing is taking longer than usual. Your preset is saved; you can keep editing while we check for its preview."
+            : "Your preset is saved. Publishing its embed preview can take a few minutes. You can keep editing while we check automatically."}
+        </Alert>
+      )}
 
       <SavePresetDialog
         open={saveAsOpen}

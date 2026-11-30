@@ -66,7 +66,7 @@ export function usePresetSave({
     if (!id) return;
 
     setIsSaving(true);
-    if (mode === "cloud") beginGlobalSave("Saving…");
+    beginGlobalSave(mode === "cloud" ? "Saving your changes to the cloud…" : "Saving your changes in this browser…");
 
     try {
       const storage =
@@ -83,7 +83,7 @@ export function usePresetSave({
       enqueueSnackbar(`Save failed: ${err.message}`, { variant: "error" });
     } finally {
       setIsSaving(false);
-      if (mode === "cloud") endGlobalSave();
+      endGlobalSave();
     }
   }, [
     id,

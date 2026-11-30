@@ -19,6 +19,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 
 import "./HeaderBar.css";
 import { HelpDialog } from "../HelpDialog/HelpDialog";
+import { useGlobalLoading } from "../../storage/GlobalLoadingContext";
 
 import {
   getAuth,
@@ -65,6 +66,7 @@ export const HeaderBar = (): JSX.Element => {
   const navigate = useNavigate();
   const [helpDialogOpen, setHelpDialogOpen] = useState<boolean>(false);
   const { enqueueSnackbar } = useSnackbar();
+  const { beginOperation } = useGlobalLoading();
 
   const [username, setUsername] = React.useState<string | null>(null);
 
@@ -76,13 +78,16 @@ export const HeaderBar = (): JSX.Element => {
   const handleHelpOpen = useCallback(() => setHelpDialogOpen(true), []);
   const handleHelpClose = useCallback(() => setHelpDialogOpen(false), []);
   const handleLogout = useCallback(async () => {
+    const finish = beginOperation("Logging out", "Ending your session…");
     try {
       await signOut(getAuth());
       enqueueSnackbar("Logged out", { variant: "success" });
     } catch {
       enqueueSnackbar("Logout failed", { variant: "error" });
+    } finally {
+      finish();
     }
-  }, [enqueueSnackbar]);
+  }, [enqueueSnackbar, beginOperation]);
 
   //
   // -------------------------------
@@ -94,21 +99,22 @@ export const HeaderBar = (): JSX.Element => {
     if (!token) return;
 
     const auth = getAuth();
+    const finish = beginOperation("Logging in", "Verifying your account and loading your permissions…");
 
     signInWithCustomToken(auth, token)
-      .then(() => {
+      .then(async () => {
         window.history.replaceState({}, "", removeAuthTokenFromUrl());
 
         // Extract username from claims
-        auth.currentUser?.getIdTokenResult().then((r) => {
-          const uname = (r.claims as any).username;
-          setUsername(typeof uname === "string" ? uname : null);
-        });
+        const result = await auth.currentUser?.getIdTokenResult();
+        const uname = result?.claims.username;
+        setUsername(typeof uname === "string" ? uname : null);
 
         enqueueSnackbar("Logged in!", { variant: "success" });
       })
-      .catch(() => enqueueSnackbar("Login failed", { variant: "error" }));
-  }, [enqueueSnackbar]);
+      .catch(() => enqueueSnackbar("Login failed", { variant: "error" }))
+      .finally(finish);
+  }, [enqueueSnackbar, beginOperation]);
 
   //
   // Show error for unauthorised logins
@@ -221,6 +227,7 @@ export const HeaderBar = (): JSX.Element => {
                     <IconButton
                       className="header-bar__admin-button"
                       onClick={() => {
+                        beginOperation("Opening login", "Redirecting to sign in…");
                         window.location.href =
                           "https://authstartv2-bi6xdqcqpq-uc.a.run.app?redirect=" +
                           encodeURIComponent(window.location.href);

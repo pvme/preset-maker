@@ -11,7 +11,7 @@ interface Options {
   busy: boolean;
   contentKey: string;
 }
-type Result = { key: string; state: "pending" | "ready" | "error"; revision?: string; checkedAt?: number };
+type Result = { key: string; state: "pending" | "ready" | "error"; revision?: string; checkedAt?: number; startedAt?: number };
 
 export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey }: Options) {
   const enabled = Boolean(id && mode === "cloud" && isDirty === false && !busy);
@@ -40,13 +40,13 @@ export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey 
         const status = await getEmbedStatus(id, layout, request.signal);
         if (stopped || request.signal.aborted || currentKey.current !== key) return;
         ready = status.state === "ready";
-        setResult({ key, ...status, checkedAt: Date.now() });
+        setResult({ key, ...status, checkedAt: Date.now(), startedAt: started });
       } catch {
         if (stopped || request.signal.aborted || currentKey.current !== key) return;
         setResult({ key, state: "error", checkedAt: Date.now() });
       } finally {
         if (!stopped && !request.signal.aborted && controller === request && !document.hidden) {
-          timer = setTimeout(check, ready || Date.now() - started >= 60000 ? 30000 : 5000);
+          timer = setTimeout(check, ready ? 30000 : 5000);
         }
       }
     };
@@ -67,11 +67,14 @@ export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey 
   }, [enabled, id, layout, key, retryCount]);
 
   const state = result?.key === key ? result.state : "pending";
+  const takingLonger = state === "pending" && result?.key === key &&
+    result.startedAt !== undefined && (result.checkedAt ?? 0) - result.startedAt >= 60000;
   const label = mode === "local" || !id ? "Upload to cloud first"
     : busy ? "Preparing embed…"
     : isDirty ? "Save changes first"
     : state === "error" ? "Embed unavailable — retry"
-    : state === "ready" ? "Copy embed link" : "Preparing embed…";
+    : state === "ready" ? "Copy embed link"
+    : takingLonger ? "Still publishing embed…" : "Preparing embed…";
 
   const layoutName = layout === "7x4" ? "landscape" : "portrait";
   const checkedAt = result?.key === key ? result.checkedAt : undefined;
@@ -81,7 +84,7 @@ export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey 
     : isDirty ? "Save your changes first so the embed can match this preset."
     : state === "error" ? `Could not check the published embed. Checks retry automatically, or click to retry now.${lastChecked}`
     : state === "ready" ? `The latest saved preset’s ${layoutName} embed is published and ready to copy.${lastChecked}`
-    : checkedAt ? `Waiting for the latest saved preset’s ${layoutName} embed to finish publishing. Checks run automatically; no page refresh needed.${lastChecked}`
+    : checkedAt ? `Your preset is saved. Its ${layoutName} preview is being published separately and can take a few minutes. You can keep using the editor; we check automatically.${lastChecked}`
     : `Checking whether the latest saved preset’s ${layoutName} embed is published.`;
 
   const copyUrl = useCallback(async () => {
@@ -97,5 +100,5 @@ export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey 
     return;
   }, [enabled, id, layout, key, state]);
 
-  return { label, detail, ready: enabled && state === "ready", canRetry: enabled && state === "error", retry, copyUrl };
+  return { label, detail, pending: enabled && state === "pending", takingLonger, ready: enabled && state === "ready", canRetry: enabled && (state === "error" || takingLonger), retry, copyUrl };
 }

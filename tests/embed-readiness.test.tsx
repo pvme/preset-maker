@@ -94,12 +94,15 @@ test('old in-flight checks cannot enable a different preset', async () => {
   expect(result.current.ready).toBe(false);
 });
 
-test('pending polling slows down after a minute and stops on unmount', async () => {
-  const { unmount } = renderHook(() => useEmbedReadiness(options));
+test('long publication waits remain visible and poll promptly until unmount', async () => {
+  const { result, unmount } = renderHook(() => useEmbedReadiness(options));
   await flush();
   await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
   const count = vi.mocked(getEmbedStatus).mock.calls.length;
-  await act(async () => { await vi.advanceTimersByTimeAsync(29000); });
+  expect(result.current.takingLonger).toBe(true);
+  expect(result.current.canRetry).toBe(true);
+  expect(result.current.label).toBe('Still publishing embed…');
+  await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
   expect(getEmbedStatus).toHaveBeenCalledTimes(count);
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(getEmbedStatus).toHaveBeenCalledTimes(count + 1);
