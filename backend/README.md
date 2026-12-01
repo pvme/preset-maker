@@ -4,7 +4,7 @@ This backend now lives in `preset-maker/backend/`, imported with the original AP
 
 For offline unit tests, run `npm --prefix functions test` (or `npm run test:backend` from the frontend root). The existing emulator setup is not isolated: preset reads/writes still target the configured GitHub repository, and authentication includes production endpoints. Do not copy production credentials into this checkout. Complete credential-free local startup is deferred to the publishing stage.
 
-This project provides a set of Firebase Cloud Functions used by the PvME Preset Maker to **store**, **retrieve**, **render**, and **embed** RuneScape 3 presets.  
+This project provides a set of Firebase Cloud Functions used by the PvME Preset Maker to **store**, **retrieve**, **render**, and **embed** RuneScape 3 presets.
 Preset JSON files are stored in a GitHub repository, and preset images are rendered using `node-canvas` and stored in Google Cloud Storage.
 
 ---
@@ -56,7 +56,7 @@ functions/
 https://<function-name>-<auto-id>-<region>.a.run.app
 ```
 
-These URLs are visible in:  
+These URLs are visible in:
 **Firebase Console → Cloud Functions → Trigger URL**
 
 ---
@@ -82,7 +82,7 @@ These may change after redeployment.
 ## **uploadPresetV2**
 
 ### Description
-Uploads or updates a preset JSON file in GitHub and updates the `preset-index.json`.  
+Uploads or updates a preset JSON file in GitHub and updates the `preset-index.json`.
 CORS‑protected.
 
 ### Behaviour
@@ -92,9 +92,9 @@ CORS‑protected.
   - `http://localhost:3000` (requires matching `X-Dev-Secret`)
 - Parses the JSON body.
 - Normalises ID via `ensurePresetId`.
-- Writes to:  
+- Writes to:
   `presets/<id>.json`
-- Updates:  
+- Updates:
   `presets/preset-index.json`
 - Returns JSON containing:
   ```
@@ -142,7 +142,7 @@ Force‑renders a PNG for the preset and uploads it to GCS.
 ### Behaviour
 - Loads preset JSON from GitHub.
 - Calls `renderAndSaveImage(id, debug)` to generate a fresh image.
-- Uploads to:  
+- Uploads to:
   `gs://<bucket>/images/<id>.png`
 - Returns:
   ```
@@ -197,7 +197,7 @@ npm run dev
 
 # 6. Deployment
 
-2nd‑gen functions will redeploy with new Cloud Run URLs.  
+2nd‑gen functions will redeploy with new Cloud Run URLs.
 Check the Firebase console for the latest endpoints.
 
 Deploy specific Cloud Functions:
