@@ -1,0 +1,38 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs20",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "environmentVariables": {
+        "GITHUB_TOKEN": "projects/pvmebackend/secrets/GITHUB_TOKEN/versions/latest",
+        "GITHUB_WEBHOOK_SECRET": "projects/pvmebackend/secrets/GITHUB_WEBHOOK_SECRET/versions/latest",
+        "GITHUB_OWNER": "projects/pvmebackend/secrets/GITHUB_OWNER/versions/latest",
+        "GITHUB_REPO": "projects/pvmebackend/secrets/GITHUB_REPO/versions/latest",
+        "GITHUB_BRANCH": "projects/pvmebackend/secrets/GITHUB_BRANCH/versions/latest"
+      }
+    }
+  ],
+  "emulators": {
+    "functions": {
+      "port": 9199
+    },
+    "storage": {
+      "rules": "storage.rules"
+    },
+    "ui": {
+      "enabled": true
+    },
+    "singleProjectMode": true
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}

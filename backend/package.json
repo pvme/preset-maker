@@ -1,0 +1,11 @@
+{
+  "scripts": {
+    "dev": "node start-dev.js"
+  },
+  "devDependencies": {
+    "dotenv": "^16.5.0"
+  },
+  "engines": {
+    "node": "20"
+  }
+}
