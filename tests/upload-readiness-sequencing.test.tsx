@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SnackbarProvider } from 'notistack';
 import App from '../src/App';
 import { PresetMenu } from '../src/components/PresetMenu/PresetMenu';
@@ -35,6 +35,25 @@ beforeEach(() => {
   mocks.status.mockResolvedValue({ state: 'pending' });
 });
 afterEach(() => { cleanup(); localStorage.clear(); });
+
+test('refreshing an explicit hash URL keeps its ID despite a stale recent cloud preset', async () => {
+  const id = 'explicit-cloud-id', stale = 'stale-cloud-id';
+  const previous = window.location.href;
+  localStorage.setItem('recentPresets', JSON.stringify([{ presetId: stale, presetName: 'Old session', source: 'cloud' }]));
+  mocks.load.mockImplementation(async requested => ({ ...EMPTY_SAVED_PRESET, presetId: requested, presetName: 'Synthetic trial' }));
+  try {
+    for (let refresh = 0; refresh < 2; refresh++) {
+      window.history.replaceState({}, '', `/preset-maker/#/${id}`);
+      const store = configureStore({ reducer: { preset: reducer } });
+      const view = render(<Provider store={store}><SnackbarProvider><HashRouter><Routes><Route path="/:id" element={<App />} /></Routes></HashRouter></SnackbarProvider></Provider>);
+      await waitFor(() => expect(store.getState().preset.presetName).toBe('Synthetic trial'));
+      expect(window.location.hash).toBe(`#/${id}`);
+      expect(mocks.load).not.toHaveBeenCalledWith(stale);
+      view.unmount();
+    }
+    expect(mocks.load.mock.calls.every(([requested]) => requested === id)).toBe(true);
+  } finally { window.history.replaceState({}, '', previous); }
+});
 
 test.each(['success', 'save failure', 'load failure'])('readiness uses only the confirmed saved ID through deferred upload/navigation/load (%s)', async outcome => {
   let finishSave!: () => void, finishLoad!: () => void;
