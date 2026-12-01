@@ -4,7 +4,7 @@ A PvME web app for building, editing, and sharing RuneScape 3 presets.
 
 🌐 https://pvme.github.io/preset-maker/
 
-This app is the front-end part of a trio, alongside https://github.com/pvme/preset-maker-storage and https://github.com/pvme/preset-maker-api
+The React frontend lives at the repository root; the Firebase API lives in `backend/`. Preset JSON, the embed renderer and embed Pages publication remain in the separate [storage repository](https://github.com/pvme/preset-maker-storage).
 
 Emojis are pulled from https://github.com/pvme/pvme-settings/blob/master/emojis/emojis_v2.json
 
@@ -59,6 +59,18 @@ Build:
 
 Deploy:
 `npm run deploy`
+
+## Backend
+
+The API was imported from [preset-maker-api](https://github.com/pvme/preset-maker-api) with its full `master` history. The original repository is retained. Keep the import merge when merging this change; squashing or rebasing it would lose the imported history from the destination branch.
+
+Install the backend separately with `npm --prefix backend/functions ci`. Its existing runtime is Node.js 20; consolidation does not change runtime, function names, Firebase project aliases, authentication or publication behavior. Backend dependencies stay outside the frontend bundle.
+
+Run frontend checks with `npm test`, backend checks with `npm run test:backend`, and the production build checks with `npm run build` followed by `npm run test:build`. Backend tests use fixtures and stubbed requests, without cloud credentials or external writes.
+
+See [backend/README.md](backend/README.md) for the existing emulator and deployment commands. Run those commands from `backend/`, with an explicit project for any future deployment. The emulator currently still uses GitHub-backed preset storage and is **not an isolated offline environment**; do not supply production credentials for local development.
+
+Credential-free, one-command startup for the complete application, publisher selection and GCP publishing are a separate stage. Until then, `npm run dev` starts only the frontend; its API targets depend on local Vite environment settings.
 
 ## Inventory layout
 

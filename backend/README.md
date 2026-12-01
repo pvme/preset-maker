@@ -1,5 +1,9 @@
 # PvME Preset Server — Firebase Functions (V2)
 
+This backend now lives in `preset-maker/backend/`, imported with the original API repository's history. Run the commands below from this directory unless they explicitly enter `functions/`. The original API repository remains available; preset data and static embed publication remain in `pvme/preset-maker-storage`.
+
+For offline unit tests, run `npm --prefix functions test` (or `npm run test:backend` from the frontend root). The existing emulator setup is not isolated: preset reads/writes still target the configured GitHub repository, and authentication includes production endpoints. Do not copy production credentials into this checkout. Complete credential-free local startup is deferred to the publishing stage.
+
 This project provides a set of Firebase Cloud Functions used by the PvME Preset Maker to **store**, **retrieve**, **render**, and **embed** RuneScape 3 presets.  
 Preset JSON files are stored in a GitHub repository, and preset images are rendered using `node-canvas` and stored in Google Cloud Storage.
 
@@ -200,13 +204,13 @@ Deploy specific Cloud Functions:
 
 ```
 # Deploy one function
-firebase deploy --only functions:uploadPresetV2
+firebase deploy --project prod --only functions:uploadPresetV2
 
 # Deploy selected functions
-firebase deploy --only functions:uploadPresetV2,functions:getPresetV2
+firebase deploy --project prod --only functions:uploadPresetV2,functions:getPresetV2
 
 # Deploy all functions
-firebase deploy --only functions
+firebase deploy --project prod --only functions
 ```
 
 

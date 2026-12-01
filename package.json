@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
+    "test:backend": "npm --prefix backend/functions test",
     "test:build": "node utility/check-build.mjs",
     "recognition:build": "tsx utility/build-recognition.mjs",
     "dev": "vite",
