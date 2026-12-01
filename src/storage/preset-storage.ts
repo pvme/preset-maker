@@ -14,25 +14,16 @@ export const loadPresetById = async (
   presetId: string;
   source: "local" | "cloud";
 }> => {
+  let raw: SavedPreset;
   try {
-    const raw: SavedPreset = await LocalPresetStorage.getPreset(id);
-    const normalised = await normalizePreset(raw);
-
-    return {
-      data: normalised,
-      presetId: raw.presetId ?? id,
-      source: "local",
-    };
-  } catch {
-    const raw: SavedPreset = await CloudPresetStorage.getPreset(id);
-    const normalised = await normalizePreset(raw);
-
-    return {
-      data: normalised,
-      presetId: raw.presetId ?? id,
-      source: "cloud",
-    };
+    raw = await LocalPresetStorage.getPreset(id);
+  } catch (error: any) {
+    // Corrupt local JSON/catalogue failures must not trigger a cloud lookup.
+    if (error?.code !== 'LOCAL_PRESET_NOT_FOUND') throw error;
+    raw = await CloudPresetStorage.getPreset(id);
+    return { data: await normalizePreset(raw), presetId: raw.presetId ?? id, source: 'cloud' };
   }
+  return { data: await normalizePreset(raw), presetId: raw.presetId ?? id, source: 'local' };
 };
 
 //

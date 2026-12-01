@@ -5,6 +5,7 @@ import { type Preset } from "../schemas/preset";
 import { normalizePreset } from "../redux/store/reducers/normalizePreset";
 import { getDevHeaders } from "./get-headers";
 import { FunctionURLs } from "./function-urls";
+import { rememberEmbedSource } from './embed-status';
 
 export async function getPreset(id: string): Promise<Preset> {
   const { data } = await axios.get(
@@ -12,5 +13,6 @@ export async function getPreset(id: string): Promise<Preset> {
     { headers: getDevHeaders() }
   );
 
+  if (data.embedSourceRevision) rememberEmbedSource(id, data.embedSourceRevision);
   return normalizePreset(data);
 }

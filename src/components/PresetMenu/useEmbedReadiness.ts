@@ -45,8 +45,8 @@ export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey 
         if (stopped || request.signal.aborted || currentKey.current !== key) return;
         setResult({ key, state: "error", checkedAt: Date.now() });
       } finally {
-        if (!stopped && !request.signal.aborted && controller === request && !document.hidden) {
-          timer = setTimeout(check, ready ? 30000 : 5000);
+        if (!ready && !stopped && !request.signal.aborted && controller === request && !document.hidden) {
+          timer = setTimeout(check, 5000);
         }
       }
     };

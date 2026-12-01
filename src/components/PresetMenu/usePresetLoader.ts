@@ -1,6 +1,6 @@
 // src/components/usePresetLoader.ts
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSnackbar } from "notistack";
 
@@ -55,6 +55,7 @@ export function usePresetLoader({
 
   const lastLoadedIdRef = useRef<string | null>(null);
   const loadTokenRef = useRef(0);
+  const [confirmedCloudId, setConfirmedCloudId] = useState<string>();
 
   /* ---------------------------------------------
      Load by URL
@@ -71,6 +72,7 @@ export function usePresetLoader({
 
     let cancelled = false;
     const loadToken = ++loadTokenRef.current;
+    setConfirmedCloudId(undefined);
     setIsPresetLoading(true);
 
     const load = async () => {
@@ -85,6 +87,7 @@ export function usePresetLoader({
 
         setRecentSelection(presetId);
         setMode(source);
+        setConfirmedCloudId(source === 'cloud' ? presetId : undefined);
 
         addRecentPreset({
           presetId,
@@ -92,8 +95,12 @@ export function usePresetLoader({
           source,
         });
         refreshRecentPresets();
-      } catch {
-        enqueueSnackbar(`Preset not found for ID ${id}`, {
+      } catch (error: any) {
+        if (cancelled) return;
+        const missing = error?.response?.status === 404;
+        enqueueSnackbar(missing
+          ? `Preset ${id} was not found${import.meta.env.VITE_LOCAL_ONLY === 'true' ? ' in the isolated local store. Production presets are not loaded here.' : '.'}`
+          : `Could not load preset ${id}: ${error?.message || 'Unexpected error'}`, {
           variant: "error",
         });
         lastLoadedIdRef.current = null;
@@ -141,6 +148,7 @@ export function usePresetLoader({
 
         setRecentSelection(preset.presetId);
         setMode(preset.source);
+        setConfirmedCloudId(preset.source === 'cloud' ? preset.presetId : undefined);
 
         setSkipNextLoad(true);
         navigate(`/${preset.presetId}`);
@@ -163,5 +171,6 @@ export function usePresetLoader({
 
   return {
     loadRecent,
+    confirmedCloudId,
   };
 }

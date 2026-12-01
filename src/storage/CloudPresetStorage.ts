@@ -8,6 +8,7 @@ import axios from "axios";
 
 import { FunctionURLs } from "../api/function-urls";
 import { getDevHeaders } from "../api/get-headers";
+import { rememberEmbedSource } from '../api/embed-status';
 
 export const CloudPresetStorage: PresetStorage = {
   async getPreset(id: string): Promise<SavedPreset> {
@@ -15,6 +16,7 @@ export const CloudPresetStorage: PresetStorage = {
       `${FunctionURLs.getPreset}?id=${encodeURIComponent(id)}`,
       { headers: getDevHeaders() }
     );
+    if (data.embedSourceRevision) rememberEmbedSource(id, data.embedSourceRevision);
     return data;
   },
 
