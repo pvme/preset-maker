@@ -2,6 +2,7 @@
 
 import { EmojiEntry, EmojiMaps } from "./types";
 import { createIdResolver } from "./idResolver";
+import { GLOBAL_EXCLUDED_CATEGORIES, normalizeCategory } from "./categoryFilters";
 import { SLOT_LABEL_TO_PRESET_SLOT } from "../components/PresetEditor/equipmentSlots";
 import { z } from "zod";
 
@@ -110,17 +111,14 @@ export async function loadEmojis(): Promise<EmojiMaps> {
     const all: EmojiEntry[] = [];
 
     for (const cat of json.categories) {
-      if (cat.name.trim() === "Slayer Creatures") {
+      if (GLOBAL_EXCLUDED_CATEGORIES.has(normalizeCategory(cat.name))) {
         continue;
       }
 
       for (const rawEntry of cat.emojis) {
         const entry = normalizeEmojiEntry(rawEntry);
         if (entry) {
-          // Prayer catalogue entries currently carry their type in the category.
-          if (cat.name.trim().toLowerCase() === "prayers" && !entry.preset_type) {
-            entry.preset_type = "prayer";
-          }
+          entry.category = cat.name.trim();
           all.push(entry);
         }
       }

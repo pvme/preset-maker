@@ -5,6 +5,7 @@ import fuzzysort from "fuzzysort";
 
 import { SlotType } from "../../schemas/slot-type";
 import type { EmojiEntry, EmojiMaps } from "../../emoji/types";
+import { REGULAR_SLOT_EXCLUDED_CATEGORIES, normalizeCategory } from "../../emoji/categoryFilters";
 import {
   UI_TO_PRESET_SLOT,
   UI_TO_EQUIPMENT_SLOT_LABEL,
@@ -68,6 +69,8 @@ export const useEmojiFilter = ({ maps, slotType, slotIndex }: Params) => {
         ) {
           return matchesSpecialType(e);
         }
+
+        if (REGULAR_SLOT_EXCLUDED_CATEGORIES.has(normalizeCategory(e.category))) return false;
 
         if (slotType === SlotType.Inventory) {
           if (e.preset_slot === AURA_PRESET_SLOT) return false;
@@ -216,6 +219,8 @@ export const useEmojiFilter = ({ maps, slotType, slotIndex }: Params) => {
       ) {
         return matchesSpecialType(e);
       }
+
+      if (REGULAR_SLOT_EXCLUDED_CATEGORIES.has(normalizeCategory(e.category))) return false;
 
       if (slotType === SlotType.Inventory) {
         if (e.preset_slot === AURA_PRESET_SLOT) return false;

@@ -3,6 +3,7 @@
 export interface EmojiEntry {
   id: string;
   name: string;
+  category?: string;
   image?: string; // filename only
   preset_type?: string; // "item" | "familiar" | "relic" | "ability"
   preset_slot?: number | null;

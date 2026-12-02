@@ -137,6 +137,7 @@ export const EmojiSelectDialog = (
     <Dialog
       open={open}
       onClose={onClose}
+      TransitionProps={{ onEntered: () => inputRef.current?.focus() }}
       classes={{ paper: "dialog__paper" }}
       className={expanded ? "dialog--expanded" : "dialog--collapsed"}
     >
