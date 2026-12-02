@@ -49,7 +49,14 @@ Install:
 `npm install`
 
 Run locally:
-`npm run dev`
+`npm run dev:local`
+
+* Use Node 22+ and keep all three repositories as siblings. Install frontend and storage dependencies first.
+* Editor: `http://localhost:3000/preset-maker/`; isolated API/embeds: port 3001. Stop with Ctrl+C.
+* Authentication, presets and publication use local data under `pvme-preset-server/.local/`, without production credentials or environment files. **Admin Login** uses a synthetic trusted editor; `/auth/start?role=untrusted` on port 3001 tests denied updates.
+* Normal development caches the real public catalogue, icons and branding locally. `npm run dev:local:offline` uses fixtures and separate local data.
+* Use **Menu -> Preview rendered embed** or `http://localhost:3001/local/preview` to inspect either rendered layout.
+* Existing `dev`, `dev:emulator` and `dev:prod` commands use configured services. See the [server README](https://github.com/pvme/preset-maker-api/blob/master/README.md#local-development) for tests and publishing setup.
 
 Run against production backend:
 `npm run dev:prod`

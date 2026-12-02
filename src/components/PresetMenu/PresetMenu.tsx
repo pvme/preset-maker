@@ -120,12 +120,24 @@ export const PresetMenu = ({
   const [saveAsOpen, setSaveAsOpen] = useState(false);
   const [uploadConfirmOpen, setUploadConfirmOpen] = useState(false);
   const [anchorExport, setAnchorExport] = useState<null | HTMLElement>(null);
+  const [afterMenuClose, setAfterMenuClose] = useState<(() => void) | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [imageImportOpen, setImageImportOpen] = useState(false);
 
+  const { loadRecent, confirmedCloudId } = usePresetLoader({
+    id,
+    markClean,
+    setRecentSelection,
+    refreshRecentPresets: refresh,
+  });
+
   const { slotType: _slotType, slotIndex: _slotIndex, slotKey: _slotKey, selectedSlots: _selectedSlots, ...embedContent } = preset;
   const embed = useEmbedReadiness({
-    id, layout, mode, isDirty, busy: isSaving || isUploading || isPresetLoading,
+    // Mode and router state can commit separately after upload. A browser-only
+    // ID must never become a cloud readiness target during that transition.
+    id: id === confirmedCloudId ? id : undefined,
+    layout, mode, isDirty, busy: isSaving || isUploading || isPresetLoading,
     contentKey: JSON.stringify(embedContent),
   });
 
@@ -145,13 +157,6 @@ export const PresetMenu = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { loadRecent } = usePresetLoader({
-    id,
-    markClean,
-    setRecentSelection,
-    refreshRecentPresets: refresh,
-  });
-
   const saveDisabledReason = (() => {
     if (isSaving) return "Saving in progress";
     if (!isDirty) return "No outstanding changes to save";
@@ -161,13 +166,21 @@ export const PresetMenu = ({
   })();
 
   const runWithProgress = async (title: string, text: string, action: () => Promise<unknown>) => {
-    setAnchorExport(null);
+    await new Promise<void>(resolve => closeMenuThen(resolve));
     const finish = beginOperation(title, text);
     try {
       return await action();
     } finally {
       finish();
     }
+  };
+
+  // Let the menu finish closing before another modal hides its focused item.
+  const closeMenuThen = (action: () => void) => {
+    if (!anchorExport) { action(); return; }
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setAfterMenuClose(() => action);
+    setAnchorExport(null);
   };
 
   const handleUploadToCloud = async () => {
@@ -254,6 +267,7 @@ export const PresetMenu = ({
             className="preset-menu__secondary-actions"
           >
             <Button
+              ref={menuButtonRef}
               className="preset-menu__menu-button"
               onClick={(e) => setAnchorExport(e.currentTarget)}
               endIcon={<ArrowDropDown />}
@@ -268,6 +282,8 @@ export const PresetMenu = ({
               anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
               transformOrigin={{ vertical: "top", horizontal: "right" }}
               disableScrollLock
+              disableRestoreFocus={Boolean(afterMenuClose)}
+              TransitionProps={{ onExited: () => { const action = afterMenuClose; setAfterMenuClose(null); action?.(); } }}
             >
               {!isMobile && (
                 <InventoryLayoutSelect layout={layout} onChange={onLayoutChange} />
@@ -277,8 +293,7 @@ export const PresetMenu = ({
                 <>
                   <MenuItem
                     onClick={() => {
-                      setAnchorExport(null);
-                      setSaveAsOpen(true);
+                      closeMenuThen(() => setSaveAsOpen(true));
                     }}
                   >
                     <ListItemIcon>
@@ -295,7 +310,7 @@ export const PresetMenu = ({
                     disabled={isUploading}
                     onClick={() => {
                       if (isUploading) return;
-                      setUploadConfirmOpen(true);
+                      closeMenuThen(() => setUploadConfirmOpen(true));
                     }}
                   >
                     <ListItemIcon>
@@ -347,6 +362,15 @@ export const PresetMenu = ({
               </Tooltip>
 
               <Divider />
+
+              {import.meta.env.VITE_LOCAL_ONLY === 'true' && mode === 'cloud' && id && (
+                <MenuItem component="a" target="_blank" rel="noreferrer"
+                  href={`${import.meta.env.VITE_LOCAL_API_ORIGIN}/local/preview?id=${encodeURIComponent(id)}&layout=${layout}`}
+                  onClick={() => setAnchorExport(null)}>
+                  <ListItemIcon><ImageIcon fontSize="small" /></ListItemIcon>
+                  <ListItemText primary="Preview rendered embed" />
+                </MenuItem>
+              )}
 
               <MenuItem
                 disabled={!clipboardSupported}
@@ -411,8 +435,7 @@ export const PresetMenu = ({
               <MenuItem
                 disabled={isPresetLoading || !isPresetEditable}
                 onClick={() => {
-                  setAnchorExport(null);
-                  setImageImportOpen(true);
+                  closeMenuThen(() => setImageImportOpen(true));
                 }}
               >
                 <ListItemIcon>
@@ -514,6 +537,7 @@ export const PresetMenu = ({
         aria-describedby={isUploading ? "upload-preset-detail" : undefined}
         fullWidth
         maxWidth="sm"
+        TransitionProps={{ onExited: () => menuButtonRef.current?.focus() }}
       >
         <DialogTitle id="upload-preset-title">{isUploading ? "Uploading preset to cloud" : "Upload to Cloud"}</DialogTitle>
 
@@ -543,7 +567,7 @@ export const PresetMenu = ({
 
         {!isUploading && (
           <DialogActions>
-            <Button onClick={() => setUploadConfirmOpen(false)}>Cancel</Button>
+            <Button autoFocus onClick={() => setUploadConfirmOpen(false)}>Cancel</Button>
             <Button
               onClick={handleUploadToCloud}
               variant="contained"

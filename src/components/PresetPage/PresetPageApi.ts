@@ -3,9 +3,10 @@
 import axios from "axios";
 import { type SavedPreset as SavedPresetData } from "../../schemas/saved-preset-data";
 import { loadEmojis } from "../../emoji";
+import { FunctionURLs } from '../../api/function-urls';
 
 const apiUrl =
-  "https://us-central1-pvmebackend.cloudfunctions.net/getPreset?id=";
+  `${FunctionURLs.getPreset}?id=`;
 
 export const GetPreset = async (id: string): Promise<SavedPresetData> => {
   const response = await axios.get(`${apiUrl}${id}`);

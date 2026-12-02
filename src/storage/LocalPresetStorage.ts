@@ -10,7 +10,7 @@ export const LocalPresetStorage: PresetStorage = {
   async getPreset(id: string): Promise<SavedPreset> {
     const raw = localStorage.getItem(`preset:${id}`);
     if (!raw) {
-      throw new Error("Preset not found");
+      throw Object.assign(new Error("Preset not found"), { code: 'LOCAL_PRESET_NOT_FOUND' });
     }
 
     const data = JSON.parse(raw);

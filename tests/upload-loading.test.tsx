@@ -36,6 +36,9 @@ test.each([false, true])('upload stays visibly pending after its menu closes unt
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Upload to cloud' }));
   const confirmation = await screen.findByRole('dialog', { name: 'Upload to Cloud' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(within(confirmation).getByRole('button', { name: 'Cancel' })));
+  expect(document.activeElement?.closest('[aria-hidden="true"]')).toBeNull();
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Upload to Cloud' }));
   const loading = await screen.findByRole('dialog', { name: 'Uploading preset to cloud' });
   expect(within(loading).getByText('Saving your preset online. Please wait…')).toBeTruthy();

@@ -174,7 +174,7 @@ export const HeaderBar = (): JSX.Element => {
                   >
                     <Box
                       component="img"
-                      src="https://img.pvme.io/images/EPzzJe2xy6.gif"
+                      src={import.meta.env.MODE === 'offline' ? import.meta.env.VITE_LOCAL_BRAND_URL : "https://img.pvme.io/images/EPzzJe2xy6.gif"}
                       alt="PvME Logo"
                       className="header-bar__logo-image"
                       sx={{
@@ -229,7 +229,7 @@ export const HeaderBar = (): JSX.Element => {
                       onClick={() => {
                         beginOperation("Opening login", "Redirecting to sign in…");
                         window.location.href =
-                          "https://authstartv2-bi6xdqcqpq-uc.a.run.app?redirect=" +
+                          (import.meta.env.VITE_AUTH_START_URL || "https://authstartv2-bi6xdqcqpq-uc.a.run.app") + "?redirect=" +
                           encodeURIComponent(window.location.href);
                       }}
                       color="inherit"

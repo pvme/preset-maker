@@ -27,6 +27,16 @@ test('polling automatically enables copying and uses the published revision', as
   expect(url).toContain(`/qa/7x4/?v=${ready.revision}`);
 });
 
+test('copy rechecks the publisher and uses its returned public URL', async () => {
+  vi.mocked(getEmbedStatus).mockResolvedValue(ready);
+  const { result } = renderHook(() => useEmbedReadiness(options));
+  await flush();
+  const url = 'https://storage.googleapis.com/test-bucket/embeds/qa/7x4/';
+  vi.mocked(getEmbedStatus).mockResolvedValue({ ...ready, url });
+  await act(async () => { expect(await result.current.copyUrl()).toBe(`${url}?v=${ready.revision}`); });
+  expect(getEmbedStatus).toHaveBeenLastCalledWith('qa', '7x4', undefined, true);
+});
+
 test('unsaved, local and busy presets cannot copy or poll', async () => {
   for (const [overrides, label] of [
     [{ isDirty: true }, 'Save changes first'],

@@ -3,11 +3,13 @@
 import axios from "axios";
 import { getAuth } from "../utility/firebase-init";
 import { FunctionURLs } from "./function-urls";
+import { rememberEmbedSource } from './embed-status';
 
 import { type SavedPreset } from "../schemas/saved-preset-data";
 
 interface UploadPresetResponse {
   id: string;
+  sourceRevision?: string;
 }
 
 export async function uploadPreset(
@@ -32,6 +34,7 @@ export async function uploadPreset(
     },
   });
 
+  if (response.data.sourceRevision) rememberEmbedSource(response.data.id, response.data.sourceRevision);
   return response.data;
 }
 
