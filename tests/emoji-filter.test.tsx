@@ -19,7 +19,7 @@ test.each([
   'Abilities - Magic', 'Abilities - Ranged', 'Abilities - Melee',
   'Abilities - Necromancy', 'Abilities - Defence / Constitution', 'Abilities - Other',
   'Prayers', 'Relics', 'Components', 'NPCs', 'Pets', 'Teleports', 'Legacy Auras',
-  'Magic Abilities', 'Ranged Abilities', 'Melee abilities', 'Necromancy abilities',
+  'Status, Effects and Icons', 'Magic Abilities', 'Ranged Abilities', 'Melee abilities', 'Necromancy abilities',
   'Defence and Constitution Abilities', 'Unlockable Abilities', 'Ability targetting',
   'Invention Components and Gizmo Shells', 'Boss/NPCs', 'Slayer Creatures', 'Boss Pets',
 ])('%s is excluded from inventory and gear options, searches and recent items', category => {
@@ -44,6 +44,7 @@ test.each([
   [SlotType.AmmoSpells, 'ammo', 'Components', undefined],
   [SlotType.AmmoSpells, 'spell', 'Abilities - Magic', undefined],
   [SlotType.AmmoSpells, 'item', 'Abilities - Ranged', 9],
+  [SlotType.Aspect, 'aspect', 'Status, Effects and Icons', undefined],
 ] as const)('dedicated selector %s retains %s entries in %s', (slotType, preset_type, category, preset_slot) => {
   const result = filter([
     { id: 'special', name: 'Special', category, preset_type, preset_slot },

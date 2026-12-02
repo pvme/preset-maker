@@ -18,6 +18,7 @@ export const REGULAR_SLOT_EXCLUDED_CATEGORIES = new Set([
   "abilities - other",
   "prayers",
   "relics",
+  "status, effects and icons",
   "components",
   "pets",
   "teleports",
