@@ -90,10 +90,14 @@ export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey 
   const copyUrl = useCallback(async () => {
     if (!enabled || !id || state !== "ready") return;
     try {
-      const status = await getEmbedStatus(id, layout);
+      const status = await getEmbedStatus(id, layout, undefined, true);
       if (currentKey.current !== key) return;
       setResult({ key, ...status, checkedAt: Date.now() });
-      if (status.state === "ready") return buildEmbedLink(id, layout, undefined, status.revision);
+      if (status.state === "ready") {
+        const url = new URL(status.url || buildEmbedLink(id, layout));
+        url.searchParams.set('v', status.revision);
+        return url.href;
+      }
     } catch {
       if (currentKey.current === key) setResult({ key, state: "error", checkedAt: Date.now() });
     }
