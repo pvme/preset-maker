@@ -55,6 +55,7 @@ export function usePresetLoader({
 
   const lastLoadedIdRef = useRef<string | null>(null);
   const loadTokenRef = useRef(0);
+  const [loadedPresetId, setLoadedPresetId] = useState<string>();
   const [confirmedCloudId, setConfirmedCloudId] = useState<string>();
 
   /* ---------------------------------------------
@@ -84,6 +85,7 @@ export function usePresetLoader({
 
         dispatch(importDataAction(data));
         markClean(data);
+        setLoadedPresetId(presetId);
 
         setRecentSelection(presetId);
         setMode(source);
@@ -145,6 +147,7 @@ export function usePresetLoader({
 
         dispatch(importDataAction(normalised));
         markClean(normalised);
+        setLoadedPresetId(preset.presetId);
 
         setRecentSelection(preset.presetId);
         setMode(preset.source);
@@ -172,5 +175,6 @@ export function usePresetLoader({
   return {
     loadRecent,
     confirmedCloudId,
+    loadedPresetId,
   };
 }

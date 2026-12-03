@@ -6,6 +6,7 @@ import { buildEmbedLink } from '../utility/embed-link';
 import { getEmbedPublisher } from './embed-publisher';
 
 const sourceRevisions = new Map<string, string>();
+export function getEmbedSourceRevision(id: string) { return sourceRevisions.get(id); }
 export function rememberEmbedSource(id: string, revision: string) {
   if (/^[a-f0-9]{64}$/.test(revision)) sourceRevisions.set(id, revision);
 }

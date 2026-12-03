@@ -5,7 +5,7 @@ import { blankPreset, presetSchema } from '../src/schemas/preset';
 import reducer, { importDataAction, setPrayer } from '../src/redux/store/reducers/preset-reducer';
 import { normalizePreset } from '../src/redux/store/reducers/normalizePreset';
 import { usePresetJsonExport } from '../src/components/PresetMenu/usePresetJsonExport';
-import { usePresetSave } from '../src/components/PresetMenu/usePresetSave';
+import { usePresetAutosave } from '../src/components/PresetMenu/usePresetAutosave';
 import { useEmojiFilter } from '../src/components/EmojiSelectDialog/useEmojiFilter';
 import { SlotType } from '../src/schemas/slot-type';
 const mocks = vi.hoisted(() => ({ exportJson: vi.fn(), save: vi.fn().mockResolvedValue('qa') }));
@@ -31,7 +31,7 @@ test('old presets default prayers to empty; imported prayers resolve aliases and
 
 test('save and backup export emit the renderer prayer model and round-trip every support field', async () => {
   const preset = { ...structuredClone(blankPreset), presetName: 'Prayer QA', prayers: [{ id: '' }, { id: 'soulsplit' }, { id: 'turmoil' }], aspect: { id: 'darkness' }, ammoSpells: [{ id: 'incitefear' }] };
-  const saved = renderHook(() => usePresetSave({ preset, presetName: preset.presetName, mode: 'local', id: 'qa', markClean: vi.fn(), setRecentList: vi.fn() }));
+  const saved = renderHook(() => usePresetAutosave({ preset, mode: 'local', id: 'qa', markClean: vi.fn(), isDirty: true, loaded: true, canEditCloud: false }));
   await act(async () => { await saved.result.current.save(); });
   const payload = mocks.save.mock.calls[0][0];
   expect(payload.prayers).toEqual([{ id: 'soulsplit' }, { id: 'turmoil' }]);

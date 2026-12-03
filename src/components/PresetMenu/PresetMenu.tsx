@@ -46,8 +46,8 @@ import {
   NewPresetMode,
 } from "../SavePresetDialog/SavePresetDialog";
 
-import { useAppSelector } from "../../redux/hooks";
-import { selectPreset } from "../../redux/store/reducers/preset-reducer";
+import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { importDataAction, selectPreset } from "../../redux/store/reducers/preset-reducer";
 
 import { useAuth } from "../../auth/AuthContext";
 import { useStorageMode } from "../../storage/StorageModeContext";
@@ -60,6 +60,9 @@ import {
 } from "../../storage/recent-presets";
 
 import { usePresetDirtyState } from "./usePresetDirtyState";
+import { usePresetAutosave } from "./usePresetAutosave";
+import { useEditPermission } from "../../api/edit-permission";
+import { normalizePreset } from "../../redux/store/reducers/normalizePreset";
 import { usePresetSave } from "./usePresetSave";
 import { usePresetLoader } from "./usePresetLoader";
 import { useRecentPresets } from "./useRecentPresets";
@@ -100,21 +103,16 @@ export const PresetMenu = ({
   const { mode, setMode, isPresetEditable } = useStorageMode();
   const { isPresetLoading } = usePresetLoad();
   const { beginOperation } = useGlobalLoading();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, username } = useAuth();
+  const dispatch = useAppDispatch();
+  const restoreTarget = JSON.stringify([id, mode, username, preset]);
+  const currentRestoreTarget = useRef(restoreTarget);
+  currentRestoreTarget.current = restoreTarget;
 
   const { recentList, refresh, setRecentList } = useRecentPresets();
   const { isDirty, markClean } = usePresetDirtyState(preset);
 
   const isMobile = useMediaQuery("(max-width:900px)");
-
-  const { save, saveAs, saveFresh, isSaving } = usePresetSave({
-    preset,
-    presetName,
-    mode,
-    id,
-    markClean,
-    setRecentList,
-  });
 
   const [recentSelection, setRecentSelection] = useState("");
   const [saveAsOpen, setSaveAsOpen] = useState(false);
@@ -125,11 +123,26 @@ export const PresetMenu = ({
   const [isUploading, setIsUploading] = useState(false);
   const [imageImportOpen, setImageImportOpen] = useState(false);
 
-  const { loadRecent, confirmedCloudId } = usePresetLoader({
+  const { loadRecent, confirmedCloudId, loadedPresetId } = usePresetLoader({
     id,
     markClean,
     setRecentSelection,
     refreshRecentPresets: refresh,
+  });
+
+  const canEditCloud = useEditPermission(id, username, mode === 'cloud' && id === confirmedCloudId && isLoggedIn);
+  const autosave = usePresetAutosave({ id, mode, account: username, preset, isDirty: Boolean(isDirty),
+    loaded: id === loadedPresetId && !isPresetLoading && !isUploading,
+    canEditCloud, markClean, onSaved: refresh });
+  const { save, saveAs, saveFresh, isSaving } = usePresetSave({
+    preset,
+    presetName,
+    mode,
+    id,
+    markClean,
+    setRecentList,
+    ordinarySave: autosave.save,
+    ordinarySaving: autosave.saving,
   });
 
   const { slotType: _slotType, slotIndex: _slotIndex, slotKey: _slotKey, selectedSlots: _selectedSlots, ...embedContent } = preset;
@@ -137,12 +150,12 @@ export const PresetMenu = ({
     // Mode and router state can commit separately after upload. A browser-only
     // ID must never become a cloud readiness target during that transition.
     id: id === confirmedCloudId ? id : undefined,
-    layout, mode, isDirty, busy: isSaving || isUploading || isPresetLoading,
+    layout, mode, isDirty, busy: isSaving || isUploading || isPresetLoading || autosave.needsReload,
     contentKey: JSON.stringify(embedContent),
   });
 
   const canShowPresetWriteActions = !isPresetLoading;
-  const canSave = mode === "local" || (mode === "cloud" && isLoggedIn);
+  const canSave = mode === "local" || (mode === "cloud" && canEditCloud);
 
   const { copyImage, downloadImage, clipboardSupported } =
     usePresetExport(presetName);
@@ -160,8 +173,8 @@ export const PresetMenu = ({
   const saveDisabledReason = (() => {
     if (isSaving) return "Saving in progress";
     if (!isDirty) return "No outstanding changes to save";
-    if (mode === "cloud" && !isLoggedIn)
-      return "Only PvME Staff can currently update cloud presets";
+    if (mode === "cloud" && !canEditCloud)
+      return "Cloud editing permission must be confirmed before saving";
     return null;
   })();
 
@@ -470,6 +483,30 @@ export const PresetMenu = ({
         </Grid>
       </Grid>
 
+      {id && !isPresetLoading && <Stack direction="row" spacing={1} sx={{ px: 2, pb: 1 }}>
+        <span role="status" aria-live="polite" style={{ fontSize: '0.8rem', opacity: 0.8 }}>
+          {autosave.label}{mode === 'cloud' && isDirty && !canEditCloud ? ' - Cloud autosave paused' : ''}
+        </span>
+      </Stack>}
+      {(autosave.error || autosave.draftError) && <Alert severity="warning" sx={{ mx: 2, mb: 1 }}>
+        {autosave.error || autosave.draftError} Your changes remain in this editor. Use Save to retry.
+      </Alert>}
+      {autosave.draft && <Alert severity="info" sx={{ mx: 2, mb: 1 }} action={<Stack direction="row">
+        {autosave.canRestore && <Button size="small" onClick={async () => {
+          const restored = await normalizePreset(autosave.draft!.snapshot);
+          if (currentRestoreTarget.current !== restoreTarget) return;
+          dispatch(importDataAction(restored));
+          autosave.dismissRecovery();
+        }}>Restore draft</Button>}
+        <Button size="small" onClick={() => {
+          const blob = new Blob([JSON.stringify(autosave.draft!.snapshot, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob); const link = document.createElement('a');
+          link.href = url; link.download = 'preset-recovery.json'; link.click(); URL.revokeObjectURL(url);
+        }}>Export draft</Button>
+        <Button size="small" onClick={autosave.dismissRecovery}>Dismiss</Button>
+      </Stack>}>
+        {autosave.canRestore ? 'A recovery draft is available.' : 'A recovery draft is available. Export it to recover changes without replacing newer content.'}
+      </Alert>}
       {(embed.pending || embed.canRetry) && (
         <Alert
           severity={embed.canRetry ? "warning" : "info"}

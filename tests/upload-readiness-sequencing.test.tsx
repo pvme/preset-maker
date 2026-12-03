@@ -21,7 +21,7 @@ vi.mock('react-router-dom', async importActual => {
   } };
 });
 vi.mock('../src/storage/CloudPresetStorage', () => ({ CloudPresetStorage: { savePreset: mocks.save, getPreset: mocks.load } }));
-vi.mock('../src/api/embed-status', () => ({ getEmbedStatus: mocks.status }));
+vi.mock('../src/api/embed-status', () => ({ getEmbedStatus: mocks.status, getEmbedSourceRevision: () => undefined, rememberEmbedSource: vi.fn() }));
 vi.mock('../src/emoji', () => ({ loadEmojis: async () => ({ resolve: (id: string) => id }) }));
 vi.mock('../src/auth/AuthContext', () => ({ AuthProvider: ({ children }: any) => children, useAuth: () => ({ isLoggedIn: false }) }));
 vi.mock('../src/components/HeaderBar/HeaderBar', () => ({ HeaderBar: () => null }));

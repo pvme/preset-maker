@@ -63,21 +63,18 @@ test.each([false, true])('login shows a pending dialog until success/failure (fa
   expect(mocks.snackbar).toHaveBeenCalledWith(fail ? 'Login failed' : 'Logged in!', expect.anything());
 });
 
-test.each([false, true])('cloud saves keep the operation pending until completion (failure: %s)', async fail => {
+test('ordinary saves delegate without opening a global loading overlay', async () => {
   let finish!: () => void;
-  mocks.save.mockImplementation(() => new Promise<string>((resolve, reject) => {
-    finish = () => fail ? reject(new Error('offline')) : resolve('qa');
-  }));
-  const markClean = vi.fn();
+  const ordinarySave = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
   const { result } = renderHook(() => ({
-    save: usePresetSave({ preset: {}, presetName: 'Test', mode: 'cloud', id: 'qa', markClean, setRecentList: vi.fn() }),
+    save: usePresetSave({ preset: {}, presetName: 'Test', mode: 'cloud', id: 'qa', markClean: vi.fn(),
+      setRecentList: vi.fn(), ordinarySave }),
     loading: useGlobalLoading(),
   }), { wrapper: GlobalLoadingProvider });
   let saved!: Promise<void>;
   act(() => { saved = result.current.save.save(); });
-  expect(result.current.loading.isGlobalLoading).toBe(true);
-  expect(result.current.loading.loadingText).toContain('cloud');
+  expect(ordinarySave).toHaveBeenCalledTimes(1);
+  expect(result.current.loading.isGlobalLoading).toBe(false);
   await act(async () => { finish(); await saved; });
   expect(result.current.loading.isGlobalLoading).toBe(false);
-  expect(markClean).toHaveBeenCalledTimes(fail ? 0 : 1);
 });

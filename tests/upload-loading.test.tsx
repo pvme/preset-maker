@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({ upload: vi.fn() }));
 vi.mock('../src/api/upload-preset', () => ({ uploadPreset: mocks.upload }));
 vi.mock('../src/components/PresetMenu/usePresetLoader', () => ({ usePresetLoader: () => ({ loadRecent: () => {} }) }));
 vi.mock('../src/emoji', () => ({ loadEmojis: async () => ({ resolve: (id: string) => id }) }));
-vi.mock('../src/api/embed-status', () => ({ getEmbedStatus: vi.fn().mockResolvedValue({ state: 'pending' }) }));
+vi.mock('../src/api/embed-status', () => ({ getEmbedStatus: vi.fn().mockResolvedValue({ state: 'pending' }), getEmbedSourceRevision: () => undefined, rememberEmbedSource: vi.fn() }));
 vi.mock('../src/auth/AuthContext', () => ({ AuthProvider: ({ children }: any) => children, useAuth: () => ({ isLoggedIn: false }) }));
 vi.mock('../src/components/HeaderBar/HeaderBar', () => ({ HeaderBar: () => null }));
 vi.mock('../src/components/PresetPage/PresetPage', () => ({ PresetPage: () => <PresetMenu layout="7x4" onLayoutChange={() => {}} /> }));
