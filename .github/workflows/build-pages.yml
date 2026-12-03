@@ -31,6 +31,8 @@ jobs:
           echo "VITE_PRESET_EMBED_BASE_URL=${{ vars.VITE_PRESET_EMBED_BASE_URL }}" >> $GITHUB_ENV
 
       - name: Install and Build
+        env:
+          VITE_CLEAN_EMBED_URLS: 'true'
         run: |
           npm ci
           npm run build

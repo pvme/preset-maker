@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getEmbedStatus } from "../../api/embed-status";
 import { buildEmbedLink } from "../../utility/embed-link";
+import { buildShareEmbedLink, cleanEmbedLinksEnabled } from '../../utility/share-embed-link';
 import type { InventoryLayout } from "../../hooks/useInventoryLayout";
 
 interface Options {
@@ -94,6 +95,7 @@ export function useEmbedReadiness({ id, layout, mode, isDirty, busy, contentKey 
       if (currentKey.current !== key) return;
       setResult({ key, ...status, checkedAt: Date.now() });
       if (status.state === "ready") {
+        if (cleanEmbedLinksEnabled()) return buildShareEmbedLink(id, layout, status.revision);
         const url = new URL(status.url || buildEmbedLink(id, layout));
         url.searchParams.set('v', status.revision);
         return url.href;

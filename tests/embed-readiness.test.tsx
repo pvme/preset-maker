@@ -12,7 +12,7 @@ beforeEach(() => {
   Object.defineProperty(document, 'hidden', { configurable: true, value: false });
   vi.mocked(getEmbedStatus).mockResolvedValue({ state: 'pending' });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks(); vi.unstubAllEnvs(); });
 
 test('polling automatically enables copying and uses the published revision', async () => {
   const { result } = renderHook(() => useEmbedReadiness(options));
@@ -119,4 +119,16 @@ test('long publication waits remain visible and poll promptly until unmount', as
   unmount();
   await act(async () => { await vi.advanceTimersByTimeAsync(60000); });
   expect(getEmbedStatus).toHaveBeenCalledTimes(count + 1);
+});
+
+
+test('accepted clean URLs still require a fresh matching ready result at copy time', async () => {
+  vi.stubEnv('VITE_CLEAN_EMBED_URLS', 'true');
+  vi.mocked(getEmbedStatus).mockResolvedValue(ready);
+  const { result } = renderHook(() => useEmbedReadiness({ ...options, layout: '4x7' }));
+  await flush();
+  await act(async () => { expect(await result.current.copyUrl()).toBe('https://presets.pvme.io/?id=qa&layout=4x7&v=aaaaaaaaaaaa'); });
+  vi.mocked(getEmbedStatus).mockResolvedValue({ state: 'pending' });
+  await act(async () => { expect(await result.current.copyUrl()).toBeUndefined(); });
+  expect(result.current.ready).toBe(false);
 });
