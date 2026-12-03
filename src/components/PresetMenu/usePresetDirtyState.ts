@@ -1,58 +1,13 @@
-// src/components/Menu/usePresetDirtyState.ts
-
-import { useCallback, useEffect, useRef, useState } from "react";
-import { presetsAreEqual } from "../../utility/comparePresets";
-
-function stripUIState(preset: any) {
-  if (!preset) return preset;
-
-  const {
-    slotType,
-    slotIndex,
-    selectedSlots,
-    slotKey,
-    ...clean
-  } = preset;
-
-  return clean;
-}
-
-function deepClone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value));
-}
+import { useCallback, useRef, useState } from 'react';
+import { toSavedPreset } from '../../utility/saved-content';
 
 export function usePresetDirtyState(preset: any) {
-  const lastSavedRef = useRef<any>(null);
-  const [isDirty, setIsDirty] = useState<boolean | null>(null);
-
-  const signature = JSON.stringify(stripUIState(preset));
-
-  const markClean = useCallback((nextPreset: any = preset) => {
-    lastSavedRef.current = deepClone(stripUIState(nextPreset));
-    setIsDirty(false);
-  }, [preset]);
-
-  useEffect(() => {
-    if (!preset) {
-      setIsDirty(null);
-      return;
-    }
-
-    // establish baseline once per loaded preset
-    if (!lastSavedRef.current) {
-      lastSavedRef.current = deepClone(stripUIState(preset));
-      setIsDirty(false);
-      return;
-    }
-
-    const current = deepClone(stripUIState(preset));
-    const clean = lastSavedRef.current;
-
-    setIsDirty(!presetsAreEqual(current, clean));
-  }, [signature]);
-
-  return {
-    isDirty,
-    markClean,
-  };
+  const signature = JSON.stringify(toSavedPreset(preset));
+  const current = useRef(preset);
+  current.current = preset;
+  const [baseline, setBaseline] = useState(signature);
+  const markClean = useCallback((snapshot?: any) => {
+    setBaseline(JSON.stringify(toSavedPreset(snapshot ?? current.current)));
+  }, []);
+  return { isDirty: signature !== baseline, markClean, baseline };
 }

@@ -15,6 +15,7 @@ export function InventoryLayoutSelect({ layout, onChange }: {
       <span className="preset-menu__layout-switch">
         <span>Landscape</span>
         <Switch
+          size="small"
           checked={isPortrait}
           onClick={(event) => event.stopPropagation()}
           onChange={(_event, checked) => onChange(checked ? "4x7" : "7x4")}

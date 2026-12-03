@@ -46,8 +46,8 @@ import {
   NewPresetMode,
 } from "../SavePresetDialog/SavePresetDialog";
 
-import { useAppSelector } from "../../redux/hooks";
-import { selectPreset } from "../../redux/store/reducers/preset-reducer";
+import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { importDataAction, selectPreset } from "../../redux/store/reducers/preset-reducer";
 
 import { useAuth } from "../../auth/AuthContext";
 import { useStorageMode } from "../../storage/StorageModeContext";
@@ -60,6 +60,8 @@ import {
 } from "../../storage/recent-presets";
 
 import { usePresetDirtyState } from "./usePresetDirtyState";
+import { usePresetAutosave } from "./usePresetAutosave";
+import { useEditPermission } from "../../api/edit-permission";
 import { usePresetSave } from "./usePresetSave";
 import { usePresetLoader } from "./usePresetLoader";
 import { useRecentPresets } from "./useRecentPresets";
@@ -100,21 +102,13 @@ export const PresetMenu = ({
   const { mode, setMode, isPresetEditable } = useStorageMode();
   const { isPresetLoading } = usePresetLoad();
   const { beginOperation } = useGlobalLoading();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, username } = useAuth();
+  const dispatch = useAppDispatch();
 
   const { recentList, refresh, setRecentList } = useRecentPresets();
   const { isDirty, markClean } = usePresetDirtyState(preset);
 
   const isMobile = useMediaQuery("(max-width:900px)");
-
-  const { save, saveAs, saveFresh, isSaving } = usePresetSave({
-    preset,
-    presetName,
-    mode,
-    id,
-    markClean,
-    setRecentList,
-  });
 
   const [recentSelection, setRecentSelection] = useState("");
   const [saveAsOpen, setSaveAsOpen] = useState(false);
@@ -125,11 +119,26 @@ export const PresetMenu = ({
   const [isUploading, setIsUploading] = useState(false);
   const [imageImportOpen, setImageImportOpen] = useState(false);
 
-  const { loadRecent, confirmedCloudId } = usePresetLoader({
+  const { loadRecent, confirmedCloudId, loadedPresetId } = usePresetLoader({
     id,
     markClean,
     setRecentSelection,
     refreshRecentPresets: refresh,
+  });
+
+  const canEditCloud = useEditPermission(id, username, mode === 'cloud' && id === confirmedCloudId && isLoggedIn);
+  const autosave = usePresetAutosave({ id, mode, account: username, preset, isDirty: Boolean(isDirty),
+    loaded: id === loadedPresetId && !isPresetLoading && !isUploading,
+    canEditCloud, markClean, onSaved: refresh, onRestore: restored => dispatch(importDataAction(restored)) });
+  const { save, saveAs, saveFresh, isSaving } = usePresetSave({
+    preset,
+    presetName,
+    mode,
+    id,
+    markClean,
+    setRecentList,
+    ordinarySave: autosave.save,
+    ordinarySaving: autosave.saving,
   });
 
   const { slotType: _slotType, slotIndex: _slotIndex, slotKey: _slotKey, selectedSlots: _selectedSlots, ...embedContent } = preset;
@@ -137,12 +146,12 @@ export const PresetMenu = ({
     // Mode and router state can commit separately after upload. A browser-only
     // ID must never become a cloud readiness target during that transition.
     id: id === confirmedCloudId ? id : undefined,
-    layout, mode, isDirty, busy: isSaving || isUploading || isPresetLoading,
+    layout, mode, isDirty, busy: isSaving || isUploading || isPresetLoading || autosave.needsReload || autosave.restoring,
     contentKey: JSON.stringify(embedContent),
   });
 
   const canShowPresetWriteActions = !isPresetLoading;
-  const canSave = mode === "local" || (mode === "cloud" && isLoggedIn);
+  const canSave = mode === "local" || (mode === "cloud" && canEditCloud);
 
   const { copyImage, downloadImage, clipboardSupported } =
     usePresetExport(presetName);
@@ -157,12 +166,25 @@ export const PresetMenu = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const saveDisabledReason = (() => {
-    if (isSaving) return "Saving in progress";
-    if (!isDirty) return "No outstanding changes to save";
-    if (mode === "cloud" && !isLoggedIn)
-      return "Only PvME Staff can currently update cloud presets";
-    return null;
+  // Publication affects feedback only; it must not lock editing or queue data saves.
+  const waitingForEmbed = Boolean(id && id === confirmedCloudId && mode === 'cloud' && !isDirty
+    && !autosave.error && !autosave.needsReload && !autosave.restoring && !embed.ready);
+  const showingSaving = isSaving || waitingForEmbed;
+  const saveDescription = (() => {
+    if (autosave.restoring) return "Your recovery draft is being restored as unsaved changes.";
+    if (autosave.needsReload) return "Reload this preset before saving again; your recovery draft has been kept.";
+    if (isSaving) return "Your changes are being saved; you can continue editing.";
+    if (autosave.error) return "Saving failed and your changes are still unsaved; click Save to retry.";
+    if (waitingForEmbed) return embed.canRetry
+      ? "Your changes are saved, but the embed is not confirmed ready; checks will retry automatically."
+      : "Your changes are saved and the embed is still publishing; you can continue editing.";
+    if (!isDirty) return mode === 'cloud'
+      ? "Your changes are saved and the latest embed is ready to share."
+      : "Your changes are saved in this browser.";
+    if (!canSave) return "Your changes are unsaved; sign in and wait for cloud editing permission to be confirmed.";
+    return mode === 'cloud'
+      ? "Your changes are unsaved; click Save now or wait for 30 seconds of inactivity."
+      : "Your changes are unsaved; click Save now or wait for 1 second of inactivity.";
   })();
 
   const runWithProgress = async (title: string, text: string, action: () => Promise<unknown>) => {
@@ -221,7 +243,7 @@ export const PresetMenu = ({
   };
 
   return (
-    <Paper className="preset-menu__paper" sx={{ pb: embed.pending || embed.canRetry ? 2 : 0 }}>
+    <Paper className="preset-menu__paper">
       <Grid
         container
         justifyContent="space-between"
@@ -276,6 +298,7 @@ export const PresetMenu = ({
             </Button>
 
             <Menu
+              MenuListProps={{ className: "preset-menu__dropdown" }}
               anchorEl={anchorExport}
               open={Boolean(anchorExport)}
               onClose={() => setAnchorExport(null)}
@@ -447,21 +470,24 @@ export const PresetMenu = ({
 
             {canShowPresetWriteActions && isPresetEditable && (
               <Tooltip
-                title={saveDisabledReason ?? ""}
-                disableHoverListener={!saveDisabledReason}
+                title={saveDescription}
                 arrow
                 slotProps={tooltipSlotProps}
               >
-                <span>
+                <span style={{ display: "inline-flex" }}>
                   <Button
                     className="preset-menu__save-button"
                     onClick={() => (id ? save() : setSaveAsOpen(true))}
                     disabled={!isDirty || isSaving || !canSave}
-                    startIcon={isSaving ? undefined : <SaveIcon />}
-                    variant="contained"
+                    startIcon={showingSaving ? <CircularProgress size={16} color="inherit" aria-label="Saving preset" /> : <SaveIcon />}
+                    variant="outlined"
                     color="primary"
                   >
-                    {isSaving ? <CircularProgress size={20} /> : "Save"}
+                    {autosave.countdown && <span key={autosave.countdown.key} aria-hidden="true"
+                      className="preset-menu__save-fill" style={{ animationDuration: `${autosave.countdown.duration}ms`, animationDelay: `-${autosave.countdown.elapsed}ms` }} />}
+                    <span role="status" aria-live="polite" className="preset-menu__save-label">
+                      {showingSaving ? "Saving" : autosave.restoring ? "Restoring…" : autosave.error ? "Retry save" : id && !isDirty ? "Saved" : "Save"}
+                    </span>
                   </Button>
                 </span>
               </Tooltip>
@@ -470,28 +496,19 @@ export const PresetMenu = ({
         </Grid>
       </Grid>
 
-      {(embed.pending || embed.canRetry) && (
-        <Alert
-          severity={embed.canRetry ? "warning" : "info"}
-          icon={embed.pending ? <CircularProgress size={20} color="inherit" /> : undefined}
-          action={embed.canRetry ? <Button color="inherit" size="small" onClick={embed.retry}>Check again</Button> : undefined}
-          sx={{
-            mx: 2,
-            alignItems: "center",
-            bgcolor: "action.hover",
-            color: "text.secondary",
-            border: 1,
-            borderColor: "divider",
-            "& .MuiAlert-icon": { color: "primary.main" },
-            "& .MuiAlert-message": { fontWeight: 400 },
-          }}
-        >
-          {embed.canRetry && !embed.pending ? "Could not check the embed. We’ll retry automatically, or you can check again now."
-            : embed.takingLonger ? "Preset saved. Embed publishing is taking longer than usual. Further cloud saves may delay the latest preview. We’ll keep checking automatically."
-            : "Preset saved. Publishing its embed preview can take a few minutes. Further cloud saves may delay the latest preview. We’ll check automatically."}
-        </Alert>
-      )}
-
+      {(autosave.error || autosave.draftError) && <Alert severity="warning" className="preset-menu__notice" sx={{ mx: 2, mb: 1 }}>
+        {autosave.error || autosave.draftError}{autosave.error && !autosave.needsReload ? ' Your changes remain in this editor. Use Save to retry.' : ''}
+      </Alert>}
+      {autosave.draft && !autosave.restoring && <Alert severity="warning" className="preset-menu__notice" sx={{ mx: 2, mb: 1 }} action={<Stack direction="row">
+        <Button size="small" onClick={() => {
+          const blob = new Blob([JSON.stringify(autosave.draft!.snapshot, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob); const link = document.createElement('a');
+          link.href = url; link.download = 'preset-recovery.json'; link.click(); URL.revokeObjectURL(url);
+        }}>Export draft</Button>
+        <Button size="small" onClick={autosave.dismissRecovery}>Dismiss</Button>
+      </Stack>}>
+        {autosave.canRestore ? 'A recovery draft is available. Sign in with editing permission to restore it automatically.' : 'A recovery draft is available. Export it to recover changes without replacing newer content.'}
+      </Alert>}
       <SavePresetDialog
         open={saveAsOpen}
         state={SavePresetDialogState.NewPreset}
