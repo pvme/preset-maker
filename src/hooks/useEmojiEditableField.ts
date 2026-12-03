@@ -60,8 +60,13 @@ export function useEmojiEditableField({
   }, []);
 
   const onChange = useCallback(() => {
-    // Browser owns DOM while focused
-  }, []);
+    if (!ref.current) return;
+    const currentHtml = ref.current.innerHTML;
+    // Match the browser's exact HTML so ContentEditable leaves its caret alone.
+    setHtml(currentHtml);
+    const textValue = currentHtml.replace(DE_EMOJIFY_REGEX, "$1");
+    onCommit(sanitise(textValue).trim());
+  }, [onCommit]);
 
   const onBlur = useCallback(() => {
     if (!ref.current) return;
