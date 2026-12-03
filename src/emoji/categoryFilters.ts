@@ -21,7 +21,6 @@ export const REGULAR_SLOT_EXCLUDED_CATEGORIES = new Set([
   "status, effects and icons",
   "components",
   "pets",
-  "teleports",
   "legacy auras",
   // Equivalent categories in the legacy catalogue.
   "magic abilities",
