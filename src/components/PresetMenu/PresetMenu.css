@@ -32,8 +32,8 @@
   min-width: 0;
 }
 
-.preset-menu__divider {
-  margin: 4px 0;
+.preset-menu__dropdown .MuiDivider-root {
+  margin: 6px 0;
 }
 
 @keyframes preset-loader-pulse {
@@ -107,4 +107,49 @@
     width: 100%;
   }
 
+}
+
+/* Save feedback stays in the existing control; animation does not rerender the editor. */
+.preset-menu__paper .preset-menu__save-button {
+  position: relative;
+  overflow: hidden;
+  min-width: 112px;
+  border-color: var(--rs-border);
+  color: var(--rs-gold);
+  background: rgba(184, 155, 88, 0.025);
+}
+.preset-menu__save-label,
+.preset-menu__save-button .MuiButton-startIcon {
+  position: relative;
+  z-index: 1;
+}
+.preset-menu__save-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(231, 199, 121, 0.09);
+  transform-origin: left;
+  animation: preset-save-fill linear both;
+  pointer-events: none;
+}
+@keyframes preset-save-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.preset-menu__paper .preset-menu__notice {
+  background: #262219;
+  border: 1px solid var(--rs-border);
+  color: var(--rs-text);
+  align-items: center;
+}
+.preset-menu__paper .preset-menu__notice .MuiAlert-icon {
+  color: var(--rs-brass);
+}
+@media (prefers-reduced-motion: reduce) {
+  .preset-menu__save-fill { animation: none; transform: scaleX(0); }
+}
+
+.preset-menu__paper .preset-menu__save-button.Mui-disabled {
+  color: #776d5c;
+  border-color: var(--rs-border);
+  background: transparent;
 }

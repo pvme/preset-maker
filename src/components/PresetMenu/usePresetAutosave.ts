@@ -5,11 +5,12 @@ import { getEmbedSourceRevision, rememberEmbedSource } from '../../api/embed-sta
 import { uploadPreset } from '../../api/upload-preset';
 import { getAuth } from '../../utility/firebase-init';
 import { clearMatchingDraft, readDraft, recoveryKey, writeDraft, type RecoveryDraft } from '../../storage/recovery-drafts';
+import { normalizePreset } from '../../redux/store/reducers/normalizePreset';
 import { addRecentPreset } from '../../storage/recent-presets';
 
 type Options = {
   id?: string; mode: 'local' | 'cloud'; account?: string | null; preset: any;
-  isDirty: boolean; loaded: boolean; canEditCloud: boolean; markClean: (snapshot: any) => void; onSaved?: () => void;
+  isDirty: boolean; loaded: boolean; canEditCloud: boolean; markClean: (snapshot: any) => void; onSaved?: () => void; onRestore?: (preset: any) => void;
 };
 type SaveState = { key: string; generation?: number; saving?: boolean; error?: string; stale?: boolean };
 
@@ -28,6 +29,7 @@ export function usePresetAutosave(options: Options) {
   if (loaded && key) sessions.current.set(key, current.current);
   const [state, setState] = useState<SaveState>({ key: '' });
   const [recovery, setRecovery] = useState<{ key: string; draft: RecoveryDraft }>();
+  const failedRestore = useRef<RecoveryDraft>();
   const [draftError, setDraftError] = useState<string>();
   const [settled, setSettled] = useState(0);
   const inFlight = useRef<Promise<void> | undefined>(undefined);
@@ -152,20 +154,56 @@ export function usePresetAutosave(options: Options) {
     return () => clearTimeout(timer);
   }, [key, signature, isDirty, loaded]);
 
+  const draft = recovery?.key === key ? recovery.draft : undefined;
+  const canRestore = Boolean(draft && !isDirty && (mode === 'local' || draft.baseRevision && draft.baseRevision === baseRevision));
+  const restoring = Boolean(loaded && canRestore && options.onRestore && failedRestore.current !== draft
+    && (mode === 'local' || account && canEditCloud));
+  useEffect(() => {
+    if (!restoring || !draft) return;
+    const captured = current.current;
+    let cancelled = false;
+    if (JSON.stringify(draft.snapshot) === signature) {
+      try { clearMatchingDraft(key, draft.snapshot); } catch { /* Already matches the confirmed content. */ }
+      setRecovery(undefined);
+      return;
+    }
+    void normalizePreset(draft.snapshot).then(restored => {
+      const latest = current.current;
+      if (cancelled || latest.key !== captured.key || latest.generation !== captured.generation
+        || !latest.loaded || latest.isDirty || latest.signature !== captured.signature
+        || latest.mode === 'cloud' && (!latest.canEditCloud || latest.baseRevision !== draft.baseRevision)) return;
+      // Keep the loaded baseline: restored content must remain unsaved until acknowledged.
+      latest.onRestore?.(restored);
+      setRecovery(undefined);
+    }).catch(() => {
+      if (cancelled) return;
+      failedRestore.current = draft;
+      setDraftError('Could not restore the recovery draft. Export it to keep your changes.');
+    });
+    return () => { cancelled = true; };
+  }, [key, generation, loaded, restoring, draft, signature]);
+
   const saving = state.key === key && state.generation === generation && Boolean(state.saving);
   useEffect(() => {
-    if (!id || !loaded || !isDirty || saving || inFlight.current || blocked.current === key
+    if (!id || !loaded || !isDirty || restoring || saving || inFlight.current || blocked.current === key
       || mode === 'cloud' && !canEditCloud) return;
-    const delay = mode === 'local' ? 1000 : 45000;
+    const delay = mode === 'local' ? 1000 : 30000;
     const timer = setTimeout(() => void save(false), Math.max(0, lastEdit.current.at + delay - Date.now()));
     return () => clearTimeout(timer);
-  }, [key, signature, isDirty, loaded, saving, mode, canEditCloud, save, settled]);
+  }, [key, signature, isDirty, loaded, saving, mode, canEditCloud, save, settled, restoring]);
 
-  const draft = recovery?.key === key ? recovery.draft : undefined;
-  const canRestore = Boolean(draft && !isDirty && (mode === 'local' || draft.baseRevision && draft.baseRevision === getEmbedSourceRevision(id!)));
   const error = state.key === key && state.generation === generation ? state.error : undefined;
   const needsReload = state.key === key && state.generation === generation && Boolean(state.stale);
-  return { save: () => save(true), saving, needsReload, error, draftError, draft, canRestore,
+  const delay = mode === 'local' ? 1000 : 30000;
+  const countdownRef = useRef<{ key: string; duration: number; elapsed: number }>();
+  const countdownKey = id && loaded && isDirty && !restoring && !saving && !inFlight.current
+    && blocked.current !== key && !needsReload && (mode === 'local' || canEditCloud)
+    ? JSON.stringify([key, generation, signature, lastEdit.current.at]) : undefined;
+  if (!countdownKey) countdownRef.current = undefined;
+  else if (countdownRef.current?.key !== countdownKey) countdownRef.current = {
+    key: countdownKey, duration: delay, elapsed: Math.min(delay, Math.max(0, Date.now() - lastEdit.current.at)) };
+  const countdown = countdownRef.current;
+  return { restoring, countdown, save: () => save(true), saving, needsReload, error, draftError, draft, canRestore,
     dismissRecovery: () => setRecovery(undefined),
     label: saving ? (isDirty ? 'Saving…' : 'Saving…') : error ? 'Save failed' : isDirty ? 'Unsaved changes' : 'Saved' };
 }

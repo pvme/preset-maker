@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { usePresetAutosave } from '../src/components/PresetMenu/usePresetAutosave';
@@ -5,7 +6,8 @@ import { usePresetDirtyState } from '../src/components/PresetMenu/usePresetDirty
 import { EMPTY_SAVED_PRESET } from '../src/schemas/saved-preset-data';
 import { recoveryKey, readDraft, writeDraft } from '../src/storage/recovery-drafts';
 
-const mocks = vi.hoisted(() => ({ local: vi.fn(), upload: vi.fn(), token: vi.fn(), revisions: new Map<string, string>() }));
+const mocks = vi.hoisted(() => ({ local: vi.fn(), upload: vi.fn(), token: vi.fn(), normalize: vi.fn(), revisions: new Map<string, string>() }));
+vi.mock('../src/redux/store/reducers/normalizePreset', () => ({ normalizePreset: mocks.normalize }));
 vi.mock('../src/storage/LocalPresetStorage', () => ({ LocalPresetStorage: { savePreset: mocks.local } }));
 vi.mock('../src/api/upload-preset', () => ({ uploadPreset: mocks.upload }));
 vi.mock('../src/api/embed-status', () => ({ getEmbedSourceRevision: (id: string) => mocks.revisions.get(id), rememberEmbedSource: (id: string, revision: string) => mocks.revisions.set(id, revision) }));
@@ -19,7 +21,7 @@ function useEditor(props: typeof initial) {
 }
 async function advance(ms: number) { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); }
 beforeEach(() => {
-  vi.useFakeTimers(); localStorage.clear(); mocks.revisions.clear();
+  vi.useFakeTimers(); localStorage.clear(); mocks.revisions.clear(); mocks.normalize.mockImplementation(async value => value);
   mocks.local.mockResolvedValue('one'); mocks.upload.mockResolvedValue({ id: 'one', sourceRevision: 'b'.repeat(64) }); mocks.token.mockResolvedValue('token');
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
@@ -45,15 +47,15 @@ test('manual saving bypasses debounce and edits during a save remain dirty witho
   await advance(1); expect(mocks.local).toHaveBeenCalledTimes(2);
   expect(mocks.local.mock.calls[1][0].presetName).toBe('Second'); expect(result.current.dirty).toBe(false);
 });
-test('cloud drafts persist after one second but saves wait 45 seconds and confirmed permission', async () => {
+test('cloud drafts persist after one second but saves wait 30 seconds and confirmed permission', async () => {
   mocks.revisions.set('one', 'a'.repeat(64));
   const props = { ...initial, mode: 'cloud' as const };
   const { rerender } = renderHook(useEditor, { initialProps: props });
   rerender({ ...props, preset: preset('Cloud edit') }); await advance(1000);
   expect(readDraft(recoveryKey('cloud', 'one', 'staff'))?.snapshot.presetName).toBe('Cloud edit');
-  await advance(45000); expect(mocks.upload).not.toHaveBeenCalled();
+  await advance(30000); expect(mocks.upload).not.toHaveBeenCalled();
   rerender({ ...props, preset: preset('Another edit'), canEditCloud: true });
-  await advance(44999); expect(mocks.upload).not.toHaveBeenCalled();
+  await advance(29999); expect(mocks.upload).not.toHaveBeenCalled();
   await advance(1); expect(mocks.upload).toHaveBeenCalledWith(expect.objectContaining({ presetName: 'Another edit' }), 'one', 'a'.repeat(64));
 });
 test('failed saves retain drafts and edits without automatic retry storms', async () => {
@@ -107,7 +109,7 @@ test('authentication expiry refreshes once, then retains draft and pauses on rej
   mocks.upload.mockRejectedValue({ response: { status: 401, data: { error: 'Sign in again' } } });
   const props = { ...initial, mode: 'cloud' as const, canEditCloud: true };
   const { result, rerender } = renderHook(useEditor, { initialProps: props });
-  rerender({ ...props, preset: preset('Expired auth') }); await advance(45000);
+  rerender({ ...props, preset: preset('Expired auth') }); await advance(30000);
   expect(mocks.token).toHaveBeenCalledWith(true); expect(mocks.upload).toHaveBeenCalledTimes(2);
   expect(result.current.dirty).toBe(true); expect(result.current.error).toBe('Sign in again');
   await advance(120000); expect(mocks.upload).toHaveBeenCalledTimes(2);
@@ -172,4 +174,90 @@ test('confirmed cloud saves remain confirmed if the recent-list cache is corrupt
   await act(async () => result.current.save());
   expect(result.current.dirty).toBe(false); expect(result.current.error).toBeUndefined();
   expect(mocks.revisions.get('one')).toBe('b'.repeat(64));
+});
+
+function useRecoveringEditor(props: typeof initial) {
+  const [content, setContent] = useState(props.preset);
+  const dirty = usePresetDirtyState(content);
+  const autosave = usePresetAutosave({ ...props, preset: content, isDirty: dirty.isDirty,
+    markClean: dirty.markClean, onRestore: setContent });
+  return { ...autosave, content, setContent, dirty: dirty.isDirty };
+}
+test('matching cloud draft restores only after confirmed login permission and remains dirty until saved', async () => {
+  const revision = 'a'.repeat(64);
+  mocks.revisions.set('one', revision);
+  writeDraft(recoveryKey('cloud', 'one', 'staff'), { snapshot: preset('Recovered edit'), baseRevision: revision, savedAt: 1 });
+  const props = { ...initial, mode: 'cloud' as const };
+  const { result, rerender } = renderHook(useRecoveringEditor, { initialProps: props });
+  await advance(0);
+  expect(result.current.content.presetName).toBe('Initial');
+  expect(mocks.normalize).not.toHaveBeenCalled();
+  rerender({ ...props, canEditCloud: true }); await advance(0);
+  expect(result.current.content.presetName).toBe('Recovered edit');
+  expect(result.current.dirty).toBe(true); expect(result.current.draft).toBeUndefined();
+  expect(result.current.label).toBe('Unsaved changes');
+  await advance(29999); expect(mocks.upload).not.toHaveBeenCalled();
+  await advance(1); expect(mocks.upload).toHaveBeenCalledTimes(1); expect(result.current.dirty).toBe(false);
+});
+test('recovery never automatically replaces a newer confirmed cloud revision', async () => {
+  mocks.revisions.set('one', 'b'.repeat(64));
+  writeDraft(recoveryKey('cloud', 'one', 'staff'), { snapshot: preset('Old edit'), baseRevision: 'a'.repeat(64), savedAt: 1 });
+  const { result } = renderHook(useRecoveringEditor, { initialProps: { ...initial, mode: 'cloud', canEditCloud: true } });
+  await advance(60000);
+  expect(result.current.content.presetName).toBe('Initial'); expect(result.current.dirty).toBe(false);
+  expect(mocks.normalize).not.toHaveBeenCalled(); expect(mocks.upload).not.toHaveBeenCalled();
+  expect(result.current.draft?.snapshot.presetName).toBe('Old edit');
+});
+test('edits during asynchronous recovery are preserved', async () => {
+  let complete!: (value: any) => void;
+  mocks.normalize.mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+  mocks.revisions.set('one', 'a'.repeat(64));
+  writeDraft(recoveryKey('cloud', 'one', 'staff'), { snapshot: preset('Draft'), baseRevision: 'a'.repeat(64), savedAt: 1 });
+  const { result } = renderHook(useRecoveringEditor, { initialProps: { ...initial, mode: 'cloud', canEditCloud: true } });
+  act(() => result.current.setContent(preset('New typing')));
+  await act(async () => complete(preset('Draft')));
+  expect(result.current.content.presetName).toBe('New typing'); expect(result.current.dirty).toBe(true);
+});
+test('countdown resets on meaningful edits and survives UI-only changes', async () => {
+  mocks.revisions.set('one', 'a'.repeat(64));
+  const props = { ...initial, mode: 'cloud' as const, canEditCloud: true };
+  const { result, rerender } = renderHook(useEditor, { initialProps: props });
+  rerender({ ...props, preset: preset('Edit') });
+  const firstKey = result.current.countdown!.key;
+  expect(result.current.countdown!.duration).toBe(30000);
+  await advance(15000);
+  rerender({ ...props, preset: { ...preset('Edit'), selectedSlots: ['2'] } as any });
+  expect(result.current.countdown!.key).toBe(firstKey);
+  expect(result.current.countdown!.elapsed).toBe(0); // CSS animation continues; its delay must not change.
+  rerender({ ...props, preset: preset('New edit') });
+  expect(result.current.countdown!.key).not.toBe(firstKey); expect(result.current.countdown!.elapsed).toBe(0);
+  await advance(29999); expect(mocks.upload).not.toHaveBeenCalled();
+  await advance(1); expect(mocks.upload).toHaveBeenCalledTimes(1);
+});
+
+test('signing back in restores the matching account draft automatically', async () => {
+  mocks.revisions.set('one', 'a'.repeat(64));
+  writeDraft(recoveryKey('cloud', 'one', 'staff'), { snapshot: preset('Before logout'), baseRevision: 'a'.repeat(64), savedAt: 1 });
+  const props = { ...initial, mode: 'cloud' as const, account: '' };
+  const { result, rerender } = renderHook(useRecoveringEditor, { initialProps: props });
+  await advance(0); expect(result.current.content.presetName).toBe('Initial');
+  rerender({ ...props, account: 'staff', canEditCloud: true }); await advance(0);
+  expect(result.current.content.presetName).toBe('Before logout'); expect(result.current.dirty).toBe(true);
+});
+test('an identical recovery draft is cleared without a save or a dirty editor', async () => {
+  const key = recoveryKey('local', 'one');
+  writeDraft(key, { snapshot: preset('Initial'), savedAt: 1 });
+  const { result } = renderHook(useRecoveringEditor, { initialProps: initial });
+  await advance(2000);
+  expect(result.current.draft).toBeUndefined(); expect(readDraft(key)).toBeUndefined();
+  expect(result.current.dirty).toBe(false); expect(mocks.local).not.toHaveBeenCalled();
+});
+test('failed recovery remains exportable and does not retry automatically', async () => {
+  mocks.normalize.mockRejectedValueOnce(new Error('Invalid draft'));
+  const key = recoveryKey('local', 'one');
+  writeDraft(key, { snapshot: preset('Keep draft'), savedAt: 1 });
+  const { result } = renderHook(useRecoveringEditor, { initialProps: initial });
+  await advance(10000);
+  expect(mocks.normalize).toHaveBeenCalledTimes(1); expect(result.current.draftError).toContain('Could not restore');
+  expect(result.current.draft?.snapshot.presetName).toBe('Keep draft'); expect(readDraft(key)).toBeDefined();
 });
