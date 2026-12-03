@@ -13,3 +13,15 @@ test('clean copies require explicit acceptance flag and are disabled in isolatio
   vi.stubEnv('VITE_CLEAN_EMBED_URLS', 'true'); expect(cleanEmbedLinksEnabled()).toBe(true);
   vi.stubEnv('VITE_LOCAL_ONLY', 'true'); expect(cleanEmbedLinksEnabled()).toBe(false);
 });
+test('local acceptance copies only loopback URLs on the isolated API origin', () => {
+  vi.stubEnv('VITE_LOCAL_ONLY', 'true'); vi.stubEnv('VITE_CLEAN_EMBED_URLS', 'true');
+  vi.stubEnv('VITE_LOCAL_API_ORIGIN', 'http://localhost:3001');
+  vi.stubEnv('VITE_CLEAN_EMBED_BASE_URL', 'http://localhost:3001/');
+  expect(cleanEmbedLinksEnabled()).toBe(true);
+  expect(buildShareEmbedLink('local-id', '4x7', 'a'.repeat(64))).toBe('http://localhost:3001/?id=local-id&layout=4x7&v=aaaaaaaaaaaa');
+  for (const value of ['https://presets.pvme.io/', 'http://localhost:9000/', 'http://localhost:3001/wrong/']) {
+    vi.stubEnv('VITE_CLEAN_EMBED_BASE_URL', value);
+    expect(cleanEmbedLinksEnabled()).toBe(false);
+    expect(() => buildShareEmbedLink('id', '7x4', 'a'.repeat(64))).toThrow();
+  }
+});
